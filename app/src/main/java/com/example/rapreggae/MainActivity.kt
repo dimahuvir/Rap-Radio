@@ -23,7 +23,7 @@ class MainActivity : AppCompatActivity() {
         val recyclerView = RecyclerView(this)
         recyclerView.layoutManager = LinearLayoutManager(this)
         adapter = StationAdapter(stations) { station ->
-            Toast.makeText(this, "Playing: ${station.name}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Включаю: ${station.name}", Toast.LENGTH_SHORT).show()
             playerManager.play(station.url)
         }
         recyclerView.adapter = adapter
@@ -46,7 +46,7 @@ class MainActivity : AppCompatActivity() {
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(this@MainActivity, "Load failed: ${e.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, "Ошибка загрузки: ${e.message}", Toast.LENGTH_LONG).show()
                 }
             }
         }
