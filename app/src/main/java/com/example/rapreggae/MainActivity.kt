@@ -1,14 +1,15 @@
 package com.example.rapreggae
 
 import android.app.Activity
+import android.graphics.Color
 import android.os.Bundle
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import kotlinx.coroutines.*
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONArray
 
 class MainActivity : Activity() {
 
@@ -20,6 +21,22 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         playerManager = PlayerManager(this)
 
+        // Создаем корневой контейнер с темным фоном (как в радио)
+        val rootLayout = LinearLayout(this)
+        rootLayout.orientation = LinearLayout.VERTICAL
+        rootLayout.setBackgroundColor(Color.parseColor("#121212"))
+        rootLayout.setPadding(24, 48, 24, 24)
+
+        // Заголовок
+        val title = TextView(this)
+        title.text = "RAP & REGGAE RADIO"
+        title.setTextColor(Color.WHITE)
+        title.textSize = 22f
+        title.gravity = Gravity.CENTER
+        title.setPadding(0, 0, 0, 24)
+        rootLayout.addView(title)
+
+        // Список
         val recyclerView = RecyclerView(this)
         recyclerView.layoutManager = LinearLayoutManager(this)
         adapter = StationAdapter(stations) { station ->
@@ -27,58 +44,32 @@ class MainActivity : Activity() {
             playerManager.play(station.url)
         }
         recyclerView.adapter = adapter
-        setContentView(recyclerView)
+        rootLayout.addView(recyclerView)
+
+        setContentView(rootLayout)
 
         loadStations()
     }
 
     private fun loadStations() {
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val rapJson = fetchStations("rap")
-                val reggaeJson = fetchStations("reggae")
+        // Жестко задаем список проверенных станций
+        stations.clear()
 
-                withContext(Dispatchers.Main) {
-                    stations.clear()
-                    stations.addAll(parseStations(rapJson, "rap").take(10))
-                    stations.addAll(parseStations(reggaeJson, "reggae").take(10))
-                    adapter.notifyDataSetChanged()
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(this@MainActivity, "Ошибка загрузки: ${e.message}", Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
+        // Рэп (5 станций)
+        stations.add(Station("Power 105.1 (USA)", "https://stream.revma.ihrhls.com/zc1481", "USA", "Rap"))
+        stations.add(Station("Skyrock (France)", "https://icecast.skyrock.net/s/rap-rnb", "France", "Rap"))
+        stations.add(Station("Hot 97 (USA)", "https://playerservices.streamtheworld.com/api/livestream-redirect/WQHTFM.mp3", "USA", "Rap"))
+        stations.add(Station("Rap US (Germany)", "https://ilm.stream35.radiohost.de/ilm_iloveusonlyrapradio_mp3-192", "Germany", "Rap"))
+        stations.add(Station("Planet HipHop (USA)", "http://listen.mrg.fm:8100/stream", "USA", "Rap"))
 
-    private fun fetchStations(tag: String): String {
-        val client = OkHttpClient()
-        val url = "https://de1.api.radio-browser.info/json/stations/bytag/$tag?limit=20&hidebroken=true"
-        val request = Request.Builder().url(url).build()
-        client.newCall(request).execute().use { response ->
-            return response.body?.string() ?: ""
-        }
-    }
+        // Регги (5 станций)
+        stations.add(Station("FIP Reggae (France)", "http://icecast.radiofrance.fr/fipreggae-midfi.mp3", "France", "Reggae"))
+        stations.add(Station("Zip FM (Jamaica)", "http://stream.zipfm.net:8000/zipfm.mp3", "Jamaica", "Reggae"))
+        stations.add(Station("Irie FM (Jamaica)", "http://iriefm.net:8000/iriefm.mp3", "Jamaica", "Reggae"))
+        stations.add(Station("Rastapuls (Germany)", "http://radio.rastapuls.com:8000/rastapuls", "Germany", "Reggae"))
+        stations.add(Station("La Grosse Radio (France)", "http://hd.lagrosseradio.info/lagrosseradio-reggae-192.mp3", "France", "Reggae"))
 
-    private fun parseStations(json: String, genre: String): List<Station> {
-        val list = mutableListOf<Station>()
-        val arr = JSONArray(json)
-        for (i in 0 until arr.length()) {
-            val obj = arr.getJSONObject(i)
-            val url = obj.optString("url_resolved", "")
-            if (url.isNotEmpty()) {
-                list.add(
-                    Station(
-                        name = obj.optString("name", "Unknown"),
-                        url = url,
-                        country = obj.optString("country", ""),
-                        genre = genre
-                    )
-                )
-            }
-        }
-        return list
+        adapter.notifyDataSetChanged()
     }
 
     override fun onDestroy() {
@@ -92,19 +83,28 @@ class StationAdapter(
     private val onClick: (Station) -> Unit
 ) : RecyclerView.Adapter<StationAdapter.ViewHolder>() {
 
-    class ViewHolder(val textView: android.widget.TextView) : RecyclerView.ViewHolder(textView)
+    class ViewHolder(val textView: TextView) : RecyclerView.ViewHolder(textView)
 
-    override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): ViewHolder {
-        val tv = android.widget.TextView(parent.context).apply {
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+        val tv = TextView(parent.context).apply {
             setPadding(32, 32, 32, 32)
-            textSize = 16f
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            // Добавляем разделительную линию снизу
+            val params = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            params.setMargins(0, 0, 0, 8)
+            layoutParams = params
         }
         return ViewHolder(tv)
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val station = items[position]
-        holder.textView.text = "${station.name} (${station.country})"
+        // Показываем название и страну, как в нормальном радио
+        holder.textView.text = "${station.name}\n${station.country} · ${station.genre}"
         holder.textView.setOnClickListener { onClick(station) }
     }
 
