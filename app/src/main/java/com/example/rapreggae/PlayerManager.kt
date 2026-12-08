@@ -9,11 +9,10 @@ import androidx.media3.exoplayer.ExoPlayer
 class PlayerManager(context: Context) {
     private val player = ExoPlayer.Builder(context).build()
 
-    // Добавляем слушатель ошибок, чтобы приложение не падало
     init {
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                // Просто игнорируем ошибку, приложение продолжит работать
+                // Игнорируем ошибки битых потоков
             }
         })
     }
@@ -23,13 +22,15 @@ class PlayerManager(context: Context) {
             player.setMediaItem(MediaItem.fromUri(url))
             player.prepare()
             player.play()
-        } catch (e: Exception) {
-            // Если что-то пошло не так на этапе подготовки, не падаем
-        }
+        } catch (e: Exception) {}
     }
 
-    fun stop() {
-        player.stop()
+    fun togglePlayPause() {
+        if (player.isPlaying) {
+            player.pause()
+        } else {
+            player.play()
+        }
     }
 
     fun release() {
