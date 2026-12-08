@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Нажатое состояние -->
+    <item android:state_pressed="true">
+        <shape>
+            <gradient android:angle="270" android:startColor="#1A110D" android:endColor="#3E2723" />
+            <corners android:radius="24dp" />
+            <stroke android:width="2dp" android:color="#8D6E63" />
+            <padding android:left="10dp" android:right="10dp" android:top="10dp" android:bottom="10dp" />
+        </shape>
+    </item>
+    <!-- Обычное состояние -->
+    <item>
+        <shape>
+            <gradient android:angle="270" android:startColor="#5D4037" android:endColor="#3E2723" />
+            <corners android:radius="24dp" />
+            <stroke android:width="3dp" android:color="#E6C280" />
+            <padding android:left="10dp" android:right="10dp" android:top="10dp" android:bottom="10dp" />
+        </shape>
+    </item>
+</selector>
