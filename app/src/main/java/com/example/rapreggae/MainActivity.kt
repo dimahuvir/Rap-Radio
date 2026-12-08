@@ -2,7 +2,7 @@ package com.example.rapreggae
 
 import android.app.Activity
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
+import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
@@ -19,105 +19,112 @@ class MainActivity : Activity() {
     private val stations = mutableListOf<Station>()
     private lateinit var adapter: StationAdapter
     private lateinit var nowPlayingText: TextView
+    private lateinit var playPauseBtn: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         playerManager = PlayerManager(this)
 
-        // Корневой контейнер (деревянный фон)
+        // 1. Корневой фон (Дерево)
         val rootLayout = LinearLayout(this)
         rootLayout.orientation = LinearLayout.VERTICAL
-        rootLayout.setBackgroundResource(R.drawable.wood_bg) // Используем нашу картинку
-        rootLayout.setPadding(32, 64, 32, 32)
+        // ВАЖНО: Убедись, что картинка wood_bg.jpg лежит в res/drawable
+        rootLayout.setBackgroundResource(R.drawable.wood_bg) 
+        rootLayout.setPadding(32, 48, 32, 32)
 
-        // Заголовок (Ретро-стиль)
+        // 2. Заголовок (Золотой ретро-шрифт)
         val title = TextView(this)
         title.text = "RAP & REGGAE\nRADIO"
-        title.setTextColor(Color.parseColor("#E6C280")) // Золотистый цвет
-        title.textSize = 32f
+        title.setTextColor(Color.parseColor("#E6C280"))
+        title.textSize = 28f
+        title.typeface = Typeface.create("serif", Typeface.BOLD)
         title.gravity = Gravity.CENTER
-        title.setPadding(0, 0, 0, 32)
+        title.setPadding(0, 0, 0, 24)
         rootLayout.addView(title)
 
-        // Панель "Сейчас играет" (как на картинке)
+        // 3. Панель дисплея (Где отображается название станции)
         val displayPanel = LinearLayout(this)
         displayPanel.orientation = LinearLayout.VERTICAL
-        displayPanel.setBackgroundColor(Color.parseColor("#2C1E16")) // Темно-коричневый
+        displayPanel.background = getDrawable(R.drawable.radio_panel_bg)
         displayPanel.setPadding(24, 24, 24, 24)
-        displayPanel.setBackgroundResource(R.drawable.panel_bg)
-
+        
+        val displayLabel = TextView(this)
+        displayLabel.text = "STATION DISPLAY"
+        displayLabel.setTextColor(Color.parseColor("#8D6E63"))
+        displayLabel.textSize = 12f
+        displayLabel.gravity = Gravity.CENTER
+        
         nowPlayingText = TextView(this)
         nowPlayingText.text = "STANDBY"
-        nowPlayingText.setTextColor(Color.parseColor("#FF8C00")) // Оранжевый (лампочки)
-        nowPlayingText.textSize = 20f
+        nowPlayingText.setTextColor(Color.parseColor("#FF8C00")) // Оранжевый (как на фото)
+        nowPlayingText.textSize = 22f
+        nowPlayingText.typeface = Typeface.MONOSPACE // Шрифт как на цифровом табло
         nowPlayingText.gravity = Gravity.CENTER
+        nowPlayingText.setPadding(0, 8, 0, 0)
+
+        displayPanel.addView(displayLabel)
         displayPanel.addView(nowPlayingText)
+        
+        val displayParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        displayParams.setMargins(0, 0, 0, 24)
+        displayPanel.layoutParams = displayParams
         rootLayout.addView(displayPanel)
 
-        // Список станций
+        // 4. Список станций
         val recyclerView = RecyclerView(this)
         recyclerView.layoutManager = LinearLayoutManager(this)
-        val layoutParams = LinearLayout.LayoutParams(
+        val listParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             0,
             1f
         )
-        layoutParams.setMargins(0, 32, 0, 32)
-        recyclerView.layoutParams = layoutParams
+        recyclerView.layoutParams = listParams
         
         adapter = StationAdapter(stations) { station ->
             nowPlayingText.text = station.name
-            Toast.makeText(this, "Включаю: ${station.name}", Toast.LENGTH_SHORT).show()
             playerManager.play(station.url)
         }
         recyclerView.adapter = adapter
         rootLayout.addView(recyclerView)
 
-        // Блок с кнопками (Пульт)
+        // 5. Пульт управления (Внизу)
         val controlsLayout = LinearLayout(this)
         controlsLayout.orientation = LinearLayout.HORIZONTAL
         controlsLayout.gravity = Gravity.CENTER
-        controlsLayout.setPadding(0, 16, 0, 16)
+        controlsLayout.setPadding(0, 16, 0, 0)
 
-        val btnPrev = createButton("⏮")
-        val btnPlay = createButton("▶/⏸")
-        val btnNext = createButton("⏭")
+        // Кнопка Play/Pause (объемная)
+        playPauseBtn = Button(this)
+        playPauseBtn.text = "▶"
+        playPauseBtn.textSize = 24f
+        playPauseBtn.setTextColor(Color.parseColor("#E6C280"))
+        playPauseBtn.background = getDrawable(R.drawable.button_3d)
+        val btnParams = LinearLayout.LayoutParams(120, 120)
+        btnParams.setMargins(16, 0, 16, 0)
+        playPauseBtn.layoutParams = btnParams
 
-        controlsLayout.addView(btnPrev)
-        controlsLayout.addView(btnPlay)
-        controlsLayout.addView(btnNext)
+        playPauseBtn.setOnClickListener { 
+            playerManager.togglePlayPause()
+            if (playPauseBtn.text == "▶") {
+                playPauseBtn.text = "⏸"
+            } else {
+                playPauseBtn.text = "▶"
+            }
+        }
 
-        // Обработчики кнопок
-        btnPlay.setOnClickListener { playerManager.togglePlayPause() }
-        btnPrev.setOnClickListener { Toast.makeText(this, "Предыдущая", Toast.LENGTH_SHORT).show() }
-        btnNext.setOnClickListener { Toast.makeText(this, "Следующая", Toast.LENGTH_SHORT).show() }
-
+        controlsLayout.addView(playPauseBtn)
         rootLayout.addView(controlsLayout)
+
         setContentView(rootLayout)
-
         loadStations()
-    }
-
-    private fun createButton(text: String): Button {
-        val btn = Button(this)
-        btn.text = text
-        btn.textSize = 24f
-        btn.setTextColor(Color.parseColor("#FF8C00"))
-        val params = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        params.setMargins(8, 0, 8, 0)
-        btn.layoutParams = params
-        
-        // Стилизация кнопки
-        val bg = GradientDrawable()
-        bg.setColor(Color.parseColor("#3E2723")) // Темное дерево
-        bg.setCornerRadius(16f)
-        bg.setStroke(4, Color.parseColor("#E6C280")) // Золотистая рамка
-        btn.background = bg
-        return btn
     }
 
     private fun loadStations() {
         stations.clear()
+        // 10 станций (5 рэп, 5 регги)
         stations.add(Station("POWER 105.1 (USA)", "https://stream.revma.ihrhls.com/zc1481", "USA", "Rap"))
         stations.add(Station("SKYROCK (FRANCE)", "https://icecast.skyrock.net/s/rap-rnb", "France", "Rap"))
         stations.add(Station("HOT 97 (USA)", "https://playerservices.streamtheworld.com/api/livestream-redirect/WQHTFM.mp3", "USA", "Rap"))
@@ -139,6 +146,7 @@ class MainActivity : Activity() {
     }
 }
 
+// Адаптер для списка станций
 class StationAdapter(
     private val items: List<Station>,
     private val onClick: (Station) -> Unit
@@ -149,22 +157,19 @@ class StationAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val tv = TextView(parent.context).apply {
             setPadding(32, 24, 32, 24)
-            textSize = 18f
-            setTextColor(Color.parseColor("#3E2723")) // Темный текст
+            textSize = 16f
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(Color.parseColor("#3E2723")) 
             gravity = Gravity.CENTER_VERTICAL
             
-            // Стилизация карточки станции
-            val bg = GradientDrawable()
-            bg.setColor(Color.parseColor("#F5E6C8")) // Бежевый цвет панели
-            bg.setCornerRadius(8f)
-            bg.setStroke(2, Color.parseColor("#8D6E63"))
-            background = bg
+            // Применяем объемный фон для карточки
+            background = parent.context.getDrawable(R.drawable.station_item_bg)
             
             val params = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            params.setMargins(0, 8, 0, 8)
+            params.setMargins(0, 12, 0, 12)
             layoutParams = params
         }
         return ViewHolder(tv)
