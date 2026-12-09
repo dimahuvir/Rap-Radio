@@ -1164,7 +1164,7 @@ class MainActivity : Activity() {
         recBtn = makeKey("●", 20f, pc("#FF5252"))
         prevBtn.setOnClickListener { step(-1) }
         playBtn.setOnClickListener { onPlay() }
-        stopBtn.setOnClickListener { onStop() }
+        stopBtn.setOnClickListener { stopPlayback() }
         nextBtn.setOnClickListener { step(1) }
         recBtn.setOnClickListener { onRec() }
         keysRow.addView(prevBtn, lp(0, dp(46), 1f, l = dp(3), r = dp(3)))
@@ -1282,7 +1282,7 @@ class MainActivity : Activity() {
         if (!isPlaying) startPlay(s)
     }
 
-    private fun onStop() {
+    private fun stopPlayback() {
         if (isPlaying) {
             playerManager.togglePlayPause()
             isPlaying = false
