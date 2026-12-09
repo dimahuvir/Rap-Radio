@@ -35,6 +35,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -377,6 +378,8 @@ class NixieView(ctx: Context) : View(ctx) {
     private val tfGhost = Typeface.create("sans-serif-light", Typeface.NORMAL)
     private val tfLit = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private var text: String = "     "
+    private var playing = false
+    private var wavePhase = 0f
     private val weights = floatArrayOf(1f, 1f, 1f, 0.55f, 1f)
 
     init {
@@ -388,7 +391,18 @@ class NixieView(ctx: Context) : View(ctx) {
         invalidate()
     }
 
+    fun setPlaying(v: Boolean) {
+        if (playing != v) {
+            playing = v
+            invalidate()
+        }
+    }
+
     override fun onDraw(c: Canvas) {
+        if (playing) {
+            wavePhase += 0.12f
+            postInvalidateDelayed(45)
+        }
         val d = resources.displayMetrics.density
         val w = width.toFloat()
         val h = height.toFloat()
@@ -451,22 +465,46 @@ class NixieView(ctx: Context) : View(ctx) {
 
         val lit = if (isDot) ch == '.' else ch.isDigit() || ch == '-'
         if (lit) {
-            // Свечение за цифрой
+            // Свечение и жидкость остаются строго внутри стеклянной колбы.
+            c.save()
+            val glassClip = Path()
+            glassClip.addRoundRect(rect, rr, rr, Path.Direction.CW)
+            c.clipPath(glassClip)
+
             p.style = Paint.Style.FILL
             p.shader = RadialGradient(
                 cx, cy, tw * 0.95f,
-                0x77FF7A1A, 0x00FF7A1A, Shader.TileMode.CLAMP
+                0x55E96B1D, 0x00E96B1D, Shader.TileMode.CLAMP
             )
             c.drawCircle(cx, cy, tw * 0.95f, p)
             p.shader = null
 
+            if (playing) {
+                val liquidTop = rect.bottom - rect.height() * 0.25f
+                val liquid = Path().apply {
+                    moveTo(rect.left, rect.bottom)
+                    lineTo(rect.left, liquidTop)
+                    for (i in 0..8) {
+                        val xx = rect.left + rect.width() * i / 8f
+                        val yy = liquidTop + sin((wavePhase + i * 0.85f).toDouble()).toFloat() * 1.8f * d
+                        lineTo(xx, yy)
+                    }
+                    lineTo(rect.right, rect.bottom)
+                    close()
+                }
+                p.shader = LinearGradient(0f, liquidTop, 0f, rect.bottom,
+                    0x66FF9A38, 0x22A63D12, Shader.TileMode.CLAMP)
+                c.drawPath(liquid, p)
+                p.shader = null
+            }
+
             if (isDot) {
                 val dy = cy + glassH * 0.22f
                 p.maskFilter = BlurMaskFilter(7 * d, BlurMaskFilter.Blur.NORMAL)
-                p.color = pc("#FF6A00")
+                p.color = pc("#D46B25")
                 c.drawCircle(cx, dy, tw * 0.26f, p)
                 p.maskFilter = null
-                p.color = pc("#FFB347")
+                p.color = pc("#F0A05A")
                 c.drawCircle(cx, dy, tw * 0.17f, p)
             } else {
                 p.typeface = tfLit
@@ -474,12 +512,13 @@ class NixieView(ctx: Context) : View(ctx) {
                 p.textAlign = Paint.Align.CENTER
                 val by = cy - (p.ascent() + p.descent()) / 2f
                 p.maskFilter = BlurMaskFilter(8 * d, BlurMaskFilter.Blur.NORMAL)
-                p.color = pc("#FF6A00")
+                p.color = pc("#D46B25")
                 c.drawText(ch.toString(), cx, by, p)
                 p.maskFilter = null
-                p.color = pc("#FFB347")
+                p.color = pc("#F0A05A")
                 c.drawText(ch.toString(), cx, by, p)
             }
+            c.restore()
         }
 
         // Металлический цоколь
@@ -1021,6 +1060,7 @@ class MainActivity : Activity() {
     private val meterTick = object : Runnable {
         override fun run() {
             headerMeter.level = if (isPlaying) 0.3f + Random.nextFloat() * 0.6f else 0.05f
+            if (::nixie.isInitialized) nixie.setPlaying(isPlaying)
             blink = !blink
             if (recorder != null) {
                 recBtn.setTextColor(if (blink) pc("#FFFFFF") else pc("#FF5252"))
@@ -1049,8 +1089,23 @@ class MainActivity : Activity() {
         typeface = Typeface.create("sans-serif", Typeface.BOLD)
         setTextColor(color)
         gravity = Gravity.CENTER
+        isClickable = true
+        isFocusable = true
         background = darkKey(this@MainActivity)
         elevation = dp(3).toFloat()
+        setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.animate().translationY(dp(2).toFloat()).setDuration(45).start()
+                    v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.animate().translationY(0f).setDuration(90).start()
+                }
+            }
+            // Не перехватываем событие: TextView сам вызывает OnClickListener.
+            false
+        }
     }
 
     /** Панель с четырьмя шурупами по углам и тенью. */
@@ -1087,10 +1142,22 @@ class MainActivity : Activity() {
         playerManager = PlayerManager(this)
         audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
+        val outer = FrameLayout(this).apply {
+            setBackgroundColor(pc("#120D09"))
+            setPadding(dp(5), dp(7), dp(5), dp(7))
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.wood_bg)
-            setPadding(dp(12), dp(14), dp(12), dp(12))
+            setPadding(dp(13), dp(15), dp(13), dp(13))
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(19).toFloat())
+                    outline.alpha = 1f
+                }
+            }
+            elevation = dp(8).toFloat()
         }
 
         // ---------- Шапка ----------
@@ -1264,7 +1331,8 @@ class MainActivity : Activity() {
         songStopToggle.setPosSilently(1)
         songStopToggle.onChange = { pos -> songStop = pos == 1 }
 
-        setContentView(root)
+        outer.addView(root, FrameLayout.LayoutParams(MATCH, MATCH))
+        setContentView(outer)
         loadStations()
         updateKeys()
         handler.post(meterTick)
