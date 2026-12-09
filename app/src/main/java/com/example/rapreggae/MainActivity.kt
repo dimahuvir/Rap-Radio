@@ -31,6 +31,7 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -52,6 +53,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.cos
+import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -241,6 +243,47 @@ class ScrewView(ctx: Context) : View(ctx) {
     }
 }
 
+/** Светящийся индикатор станции: корпус утоплен в дерево, LED даёт ореол. */
+class LedView(ctx: Context) : View(ctx) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    var lit = false
+        set(v) { field = v; invalidate() }
+
+    init { setLayerType(LAYER_TYPE_SOFTWARE, null) }
+
+    override fun onDraw(c: Canvas) {
+        val d = resources.displayMetrics.density
+        val cx = width / 2f
+        val cy = height / 2f
+        val r = min(width, height) * 0.30f
+        p.style = Paint.Style.FILL
+        p.color = 0x99000000.toInt()
+        c.drawRoundRect(RectF(cx - r - 2 * d, cy - r + 2 * d, cx + r + 2 * d, cy + r + 2 * d), 4 * d, 4 * d, p)
+        p.shader = LinearGradient(0f, 0f, 0f, height.toFloat(), pc("#34302B"), pc("#11100F"), Shader.TileMode.CLAMP)
+        c.drawRoundRect(RectF(cx - r - d, cy - r - d, cx + r + d, cy + r + d), 4 * d, 4 * d, p)
+        p.shader = null
+        if (lit) {
+            p.maskFilter = BlurMaskFilter(9 * d, BlurMaskFilter.Blur.NORMAL)
+            p.color = 0xFFFF9A2E.toInt()
+            c.drawCircle(cx, cy, r * 1.25f, p)
+            p.maskFilter = null
+            p.shader = RadialGradient(cx - r * .25f, cy - r * .3f, r * 1.4f,
+                intArrayOf(pc("#FFF7C2"), pc("#FFB13B"), pc("#C74412")), null, Shader.TileMode.CLAMP)
+            c.drawCircle(cx, cy, r, p)
+            p.shader = null
+        } else {
+            p.shader = RadialGradient(cx - r * .25f, cy - r * .3f, r * 1.4f,
+                intArrayOf(pc("#766858"), pc("#41372E"), pc("#1A1511")), null, Shader.TileMode.CLAMP)
+            c.drawCircle(cx, cy, r, p)
+            p.shader = null
+        }
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = d
+        p.color = if (lit) 0xFFFFD28A.toInt() else 0xFF0E0B08.toInt()
+        c.drawCircle(cx, cy, r, p)
+    }
+}
+
 // =====================================================================
 //  Тумблер
 // =====================================================================
@@ -261,6 +304,7 @@ class ToggleView(ctx: Context, private val n: Int = 2) : View(ctx) {
             MotionEvent.ACTION_UP -> {
                 if (e.x in 0f..width.toFloat() && e.y in 0f..height.toFloat()) {
                     pos = (pos + 1) % n
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     invalidate()
                     onChange?.invoke(pos)
                 }
@@ -279,6 +323,10 @@ class ToggleView(ctx: Context, private val n: Int = 2) : View(ctx) {
         p.style = Paint.Style.FILL
         p.color = 0x55000000
         c.drawCircle(cx + 1.5f * d, cy + 2.5f * d, rr, p)
+
+        // Утопленное посадочное гнездо под алюминиевый тумблер.
+        p.color = pc("#24201C")
+        c.drawCircle(cx, cy, rr * 1.03f, p)
 
         p.shader = RadialGradient(
             cx - rr * 0.3f, cy - rr * 0.3f, rr * 1.4f,
@@ -630,7 +678,9 @@ class KnobView(ctx: Context) : View(ctx) {
             MotionEvent.ACTION_MOVE -> {
                 val dy = lastY - e.y
                 lastY = e.y
+                val old = value
                 value = (value + dy / (130 * d)).coerceIn(0f, 1f)
+                if (abs(value - old) > 0.006f) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 invalidate()
                 onChange?.invoke(value)
             }
@@ -648,9 +698,18 @@ class KnobView(ctx: Context) : View(ctx) {
         val cy = height / 2f
         val rad = min(width, height) / 2f * 0.92f
 
+        // Посадочное кольцо утоплено в дерево: тёмная фаска и металлический кант.
+        p.style = Paint.Style.FILL
+        p.color = 0x77000000
+        c.drawCircle(cx + 2 * d, cy + 3 * d, rad * 0.99f, p)
+        p.shader = RadialGradient(cx, cy, rad,
+            intArrayOf(pc("#6D4525"), pc("#2B180D")), null, Shader.TileMode.CLAMP)
+        c.drawCircle(cx, cy, rad * 0.96f, p)
+        p.shader = null
+
         p.style = Paint.Style.STROKE
-        p.strokeWidth = 1.5f * d
-        p.color = pc("#E6C280")
+        p.strokeWidth = 2f * d
+        p.color = pc("#2A160B")
         for (i in 0..10) {
             val a = Math.toRadians(135.0 + 270.0 * i / 10.0)
             val r1 = rad * 0.88f
@@ -659,6 +718,13 @@ class KnobView(ctx: Context) : View(ctx) {
                 cx + cos(a).toFloat() * r1, cy + sin(a).toFloat() * r1,
                 cx + cos(a).toFloat() * r2, cy + sin(a).toFloat() * r2, p
             )
+        }
+        p.strokeWidth = 1f * d
+        p.color = 0x99E1B36B.toInt()
+        for (i in 0..20) {
+            val a = Math.toRadians(135.0 + 270.0 * i / 20.0)
+            c.drawLine(cx + cos(a).toFloat() * rad * .86f, cy + sin(a).toFloat() * rad * .86f,
+                cx + cos(a).toFloat() * rad * .96f, cy + sin(a).toFloat() * rad * .96f, p)
         }
 
         // Тень ручки
@@ -670,14 +736,18 @@ class KnobView(ctx: Context) : View(ctx) {
         p.color = pc("#1E1208")
         c.drawCircle(cx, cy, rad * 0.82f, p)
 
-        // Латунная шляпка
+        // Холодная алюминиевая шляпка с верхним бликом и боковой фаской.
         p.shader = RadialGradient(
             cx - rad * 0.2f, cy - rad * 0.25f, rad * 0.8f,
-            intArrayOf(pc("#F7ECCB"), pc("#B59A62"), pc("#5A4524")),
-            floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP
+            intArrayOf(pc("#FFFFFF"), pc("#C8CDD1"), pc("#747B82"), pc("#30343A")),
+            floatArrayOf(0f, 0.38f, 0.72f, 1f), Shader.TileMode.CLAMP
         )
         c.drawCircle(cx, cy, rad * 0.7f, p)
         p.shader = null
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1.2f * d
+        p.color = 0xAAFFFFFF.toInt()
+        c.drawArc(RectF(cx - rad * .64f, cy - rad * .64f, cx + rad * .64f, cy + rad * .64f), 205f, 105f, false, p)
 
         // Указатель
         val a = Math.toRadians(135.0 + 270.0 * value)
@@ -1147,11 +1217,12 @@ class MainActivity : Activity() {
             setPadding(dp(16), dp(12), dp(16), dp(12))
         }
         val signature = TextView(this).apply {
-            text = "R E C O R D E D   B Y   T B B G"
-            textSize = 9f
+            text = "by TBBG"
+            textSize = 10f
             typeface = Typeface.create("serif", Typeface.BOLD)
             setTextColor(pc("#3C4249"))
-            setShadowLayer(1f, 1f, 1f, pc("#FFFFFF"))
+            // Светлая верхняя кромка + тёмная нижняя кромка дают эффект гравировки.
+            setShadowLayer(1.2f, 0f, 1f, pc("#FFFFFF"))
             gravity = Gravity.CENTER
         }
         controlsContent.addView(signature, lp(MATCH, WRAP, b = dp(6)))
@@ -1362,7 +1433,7 @@ class StationAdapter(
 
     class VH(
         val row: LinearLayout,
-        val led: View,
+        val led: LedView,
         val label: LinearLayout,
         val name: TextView,
         val sub: TextView
@@ -1380,7 +1451,7 @@ class StationAdapter(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { setMargins(ctx.dp(2), ctx.dp(4), ctx.dp(2), ctx.dp(4)) }
         }
-        val led = View(ctx).apply {
+        val led = LedView(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(ctx.dp(14), ctx.dp(30)).apply { rightMargin = ctx.dp(8) }
         }
         val label = LinearLayout(ctx).apply {
@@ -1415,10 +1486,7 @@ class StationAdapter(
         holder.name.text = s.name
         holder.sub.text = "${s.genre} · ${s.country}"
 
-        holder.led.background = if (active)
-            rect(ctx, pc("#FF9A2E"), 3f, pc("#FFD08A"), 1f)
-        else
-            rect(ctx, pc("#4A3F33"), 3f, pc("#1A120C"), 1f)
+        holder.led.lit = active
 
         holder.label.background = when {
             active -> grad(ctx, pc("#FFD98A"), pc("#E8A23C"), 6f, pc("#6B5A3E"), 1.5f)
