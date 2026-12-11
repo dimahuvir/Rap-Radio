@@ -1,23 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Внешняя тень -->
     <item>
         <shape>
-            <solid android:color="#000000" />
-            <corners android:radius="12dp" />
+            <solid android:color="#1A110D" />
+            <corners android:radius="8dp" />
+            <stroke android:width="3dp" android:color="#8D6E63" />
         </shape>
     </item>
-    <!-- Внутренняя панель -->
-    <item android:bottom="4dp" android:left="4dp" android:right="4dp" android:top="4dp">
+    <item android:bottom="2dp" android:left="2dp" android:right="2dp" android:top="2dp">
         <shape>
-            <gradient
-                android:angle="270"
-                android:endColor="#2C1E16"
-                android:startColor="#4E342E" />
-            <corners android:radius="8dp" />
-            <stroke
-                android:width="2dp"
-                android:color="#E6C280" />
+            <solid android:color="#0D0806" />
+            <corners android:radius="6dp" />
         </shape>
     </item>
 </layer-list>
