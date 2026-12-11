@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/wood_bg"
+    android:padding="16dp">
+
+    <TextView
+        android:id="@+id/titleText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="RAP &amp; REGGAE\nRADIO"
+        android:textColor="#F5E6C8"
+        android:textSize="26sp"
+        android:gravity="center"
+        android:fontFamily="serif"
+        android:textStyle="bold"
+        android:paddingBottom="12dp"
+        android:shadowColor="#000000"
+        android:shadowDx="2"
+        android:shadowDy="2"
+        android:shadowRadius="4" />
+
+    <LinearLayout
+        android:id="@+id/displayPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_below="@id/titleText"
+        android:background="@drawable/radio_panel_bg"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:layout_marginBottom="16dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="STATION DISPLAY"
+            android:textColor="#8D6E63"
+            android:textSize="10sp"
+            android:gravity="center"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvNowPlaying"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="STANDBY"
+            android:textColor="#FF8C00"
+            android:textSize="28sp"
+            android:gravity="center"
+            android:fontFamily="monospace"
+            android:textStyle="bold"
+            android:shadowColor="#FF8C00"
+            android:shadowRadius="8"
+            android:paddingTop="4dp" />
+    </LinearLayout>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recyclerView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_below="@id/displayPanel"
+        android:layout_above="@id/controlsLayout" />
+
+    <LinearLayout
+        android:id="@+id/controlsLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_alignParentBottom="true"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:paddingTop="8dp">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center">
+
+            <Button
+                android:id="@+id/btnPrev"
+                android:layout_width="60dp"
+                android:layout_height="60dp"
+                android:background="@drawable/knob_bg"
+                android:text="⏮"
+                android:textColor="#3E2723"
+                android:textSize="20sp"
+                android:layout_marginEnd="16dp" />
+
+            <Button
+                android:id="@+id/btnPlay"
+                android:layout_width="80dp"
+                android:layout_height="80dp"
+                android:background="@drawable/knob_bg"
+                android:text="▶"
+                android:textColor="#3E2723"
+                android:textSize="28sp" />
+
+            <Button
+                android:id="@+id/btnNext"
+                android:layout_width="60dp"
+                android:layout_height="60dp"
+                android:background="@drawable/knob_bg"
+                android:text="⏭"
+                android:textColor="#3E2723"
+                android:textSize="20sp"
+                android:layout_marginStart="16dp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="by TBBG"
+            android:textColor="#F5E6C8"
+            android:textSize="12sp"
+            android:alpha="0.8"
+            android:paddingTop="8dp" />
+    </LinearLayout>
+</RelativeLayout>
