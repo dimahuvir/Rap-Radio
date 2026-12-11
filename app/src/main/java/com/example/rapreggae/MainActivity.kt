@@ -5,9 +5,9 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -44,12 +44,11 @@ class MainActivity : Activity() {
             playBtn.text = if (playBtn.text == "▶") "⏸" else "▶"
         }
 
-        // Кнопки переключения (пока просто затычки, чтобы не было вылетов)
         findViewById<Button>(R.id.btnPrev).setOnClickListener { 
-            // Логика предыдущей станции
+            // Пусто
         }
         findViewById<Button>(R.id.btnNext).setOnClickListener { 
-            // Логика следующей станции
+            // Пусто
         }
 
         loadStations()
@@ -100,14 +99,12 @@ class StationAdapter(
         params.setMargins(0, 8, 0, 8)
         container.layoutParams = params
 
-        // Переключатель (слева)
         val indicator = View(context)
         indicator.setBackgroundColor(Color.parseColor("#5D4037"))
         val indParams = LinearLayout.LayoutParams(40, 80)
         indParams.setMargins(0, 0, 16, 0)
         indicator.layoutParams = indParams
 
-        // Текст
         val tv = TextView(context)
         tv.setPadding(16, 16, 16, 16)
         tv.textSize = 16f
@@ -125,13 +122,12 @@ class StationAdapter(
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val station = items[position]
         
-        // Красим карточку в зависимости от жанра
         if (station.genre == "Reggae") {
             holder.container.setBackgroundResource(R.drawable.station_item_bg_reggae)
-            holder.btnIndicator.setBackgroundColor(Color.parseColor("#2E7D32")) // Зеленый свет
+            holder.btnIndicator.setBackgroundColor(Color.parseColor("#2E7D32"))
         } else {
             holder.container.setBackgroundResource(R.drawable.station_item_bg)
-            holder.btnIndicator.setBackgroundColor(Color.parseColor("#E65100")) // Оранжевый свет
+            holder.btnIndicator.setBackgroundColor(Color.parseColor("#E65100"))
         }
 
         holder.textView.text = "${station.name}\n${station.genre}"
