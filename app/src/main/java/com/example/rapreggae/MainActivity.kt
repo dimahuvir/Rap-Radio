@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -18,121 +19,56 @@ class MainActivity : Activity() {
     private val stations = mutableListOf<Station>()
     private lateinit var adapter: StationAdapter
     private lateinit var nowPlayingText: TextView
-    private lateinit var playPauseBtn: Button
+    private lateinit var playBtn: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
         playerManager = PlayerManager(this)
+        nowPlayingText = findViewById(R.id.tvNowPlaying)
+        playBtn = findViewById(R.id.btnPlay)
 
-        // Корневой контейнер (деревянный фон)
-        val rootLayout = LinearLayout(this)
-        rootLayout.orientation = LinearLayout.VERTICAL
-        rootLayout.setBackgroundResource(R.drawable.wood_bg)
-        rootLayout.setPadding(32, 48, 32, 24)
-
-        // Заголовок (Ретро-стиль)
-        val title = TextView(this)
-        title.text = "RAP & REGGAE\nRADIO"
-        title.setTextColor(Color.parseColor("#E6C280"))
-        title.textSize = 28f
-        title.typeface = Typeface.create("serif", Typeface.BOLD)
-        title.gravity = Gravity.CENTER
-        title.setPadding(0, 0, 0, 20)
-        rootLayout.addView(title)
-
-        // Панель дисплея
-        val displayPanel = LinearLayout(this)
-        displayPanel.orientation = LinearLayout.VERTICAL
-        displayPanel.background = getDrawable(R.drawable.radio_panel_bg)
-        displayPanel.setPadding(20, 16, 20, 16)
-
-        nowPlayingText = TextView(this)
-        nowPlayingText.text = "STANDBY"
-        nowPlayingText.setTextColor(Color.parseColor("#FF8C00"))
-        nowPlayingText.textSize = 20f
-        nowPlayingText.typeface = Typeface.MONOSPACE
-        nowPlayingText.gravity = Gravity.CENTER
-
-        displayPanel.addView(nowPlayingText)
-        val displayParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        )
-        displayParams.setMargins(0, 0, 0, 20)
-        displayPanel.layoutParams = displayParams
-        rootLayout.addView(displayPanel)
-
-        // Список станций
-        val recyclerView = RecyclerView(this)
+        val recyclerView = findViewById<RecyclerView>(R.id.recyclerView)
         recyclerView.layoutManager = LinearLayoutManager(this)
-        val listParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            0,
-            1f
-        )
-        recyclerView.layoutParams = listParams
 
         adapter = StationAdapter(stations) { station ->
             nowPlayingText.text = station.name
             playerManager.play(station.url)
-            playPauseBtn.text = "⏸"
+            playBtn.text = "⏸"
         }
         recyclerView.adapter = adapter
-        rootLayout.addView(recyclerView)
 
-        // Блок с кнопками
-        val controlsLayout = LinearLayout(this)
-        controlsLayout.orientation = LinearLayout.HORIZONTAL
-        controlsLayout.gravity = Gravity.CENTER
-
-        playPauseBtn = Button(this)
-        playPauseBtn.text = "▶"
-        playPauseBtn.textSize = 24f
-        playPauseBtn.setTextColor(Color.parseColor("#E6C280"))
-        playPauseBtn.background = getDrawable(R.drawable.button_3d)
-        val btnParams = LinearLayout.LayoutParams(120, 120)
-        btnParams.setMargins(16, 0, 16, 0)
-        playPauseBtn.layoutParams = btnParams
-
-        playPauseBtn.setOnClickListener {
+        playBtn.setOnClickListener {
             playerManager.togglePlayPause()
-            playPauseBtn.text = if (playPauseBtn.text == "▶") "⏸" else "▶"
+            playBtn.text = if (playBtn.text == "▶") "⏸" else "▶"
         }
 
-        controlsLayout.addView(playPauseBtn)
+        // Кнопки переключения (пока просто затычки, чтобы не было вылетов)
+        findViewById<Button>(R.id.btnPrev).setOnClickListener { 
+            // Логика предыдущей станции
+        }
+        findViewById<Button>(R.id.btnNext).setOnClickListener { 
+            // Логика следующей станции
+        }
 
-        // Подпись by TBBG под пультом управления
-        val signature = TextView(this)
-        signature.text = "by TBBG"
-        signature.setTextColor(Color.parseColor("#E6C280"))
-        signature.textSize = 12f
-        signature.alpha = 0.8f
-        signature.gravity = Gravity.CENTER
-        signature.setPadding(0, 12, 0, 4)
-
-        rootLayout.addView(controlsLayout)
-        rootLayout.addView(signature)
-
-        setContentView(rootLayout)
         loadStations()
     }
 
     private fun loadStations() {
         stations.clear()
+        // Рэп
+        stations.add(Station("POWER 105.1", "http://listen.181fm.com/181-oldschool_128k.mp3", "USA", "Rap"))
+        stations.add(Station("SKYROCK", "http://icecast.skyrock.net/s/natio_mp3_128k", "France", "Rap"))
+        stations.add(Station("HOT 97", "https://listen.181fm.com/181-beat_128k.mp3", "USA", "Rap"))
+        stations.add(Station("RAP US", "http://streams.90s90s.de/hiphop/mp3-192/streams.90s90s.de/", "Germany", "Rap"))
+        stations.add(Station("PLANET HIPHOP", "http://deutschrap.stream.laut.fm/deutschrap", "Germany", "Rap"))
 
-        // Секция 1: Рэп (проверенные потоки)
-        stations.add(Station("181.FM OLD SCHOOL", "http://listen.181fm.com/181-oldschool_128k.mp3", "USA", "Rap"))
-        stations.add(Station("SKYROCK RAP/R&B", "http://icecast.skyrock.net/s/natio_mp3_128k", "France", "Rap"))
-        stations.add(Station("181.FM THE BEAT", "https://listen.181fm.com/181-beat_128k.mp3", "USA", "Rap"))
-        stations.add(Station("90S90S HIPHOP", "http://streams.90s90s.de/hiphop/mp3-192/streams.90s90s.de/", "Germany", "Rap"))
-        stations.add(Station("DEUTSCHRAP", "http://deutschrap.stream.laut.fm/deutschrap", "Germany", "Rap"))
-
-        // Секция 2: Регги (проверенные потоки)
-        stations.add(Station("LA GROSSE RADIO REGGAE", "http://hd.lagrosseradio.info/lagrosseradio-reggae-192.mp3", "France", "Reggae"))
-        stations.add(Station("REGGAE CHILL CAFE", "https://maggie.torontocast.com:2020/stream/reggaechillcafe", "Canada", "Reggae"))
-        stations.add(Station("RASTAMUSIC", "http://origin-rastamusic.streamguys1.com/rastamusic.mp3", "USA", "Reggae"))
-        stations.add(Station("ALPHA BOYS SCHOOL", "http://alphaboys-live.streamguys1.com/alphaboys.mp3", "Jamaica", "Reggae"))
-        stations.add(Station("FIP REGGAE", "http://icecast.radiofrance.fr/fipreggae-hifi.aac", "France", "Reggae"))
+        // Регги
+        stations.add(Station("FIP REGGAE", "http://hd.lagrosseradio.info/lagrosseradio-reggae-192.mp3", "France", "Reggae"))
+        stations.add(Station("ZIP FM", "https://maggie.torontocast.com:2020/stream/reggaechillcafe", "Jamaica", "Reggae"))
+        stations.add(Station("IRIE FM", "http://origin-rastamusic.streamguys1.com/rastamusic.mp3", "Jamaica", "Reggae"))
+        stations.add(Station("ALPHA BOYS", "http://alphaboys-live.streamguys1.com/alphaboys.mp3", "Jamaica", "Reggae"))
 
         adapter.notifyDataSetChanged()
     }
@@ -148,31 +84,58 @@ class StationAdapter(
     private val onClick: (Station) -> Unit
 ) : RecyclerView.Adapter<StationAdapter.ViewHolder>() {
 
-    class ViewHolder(val textView: TextView) : RecyclerView.ViewHolder(textView)
+    class ViewHolder(val container: LinearLayout, val btnIndicator: View, val textView: TextView) : RecyclerView.ViewHolder(container)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-        val tv = TextView(parent.context).apply {
-            setPadding(32, 24, 32, 24)
-            textSize = 16f
-            typeface = Typeface.create("serif", Typeface.BOLD)
-            setTextColor(Color.parseColor("#3E2723"))
-            gravity = Gravity.CENTER_VERTICAL
-            background = parent.context.getDrawable(R.drawable.station_item_bg)
-            
-            val params = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            params.setMargins(0, 10, 0, 10)
-            layoutParams = params
-        }
-        return ViewHolder(tv)
+        val context = parent.context
+        val container = LinearLayout(context)
+        container.orientation = LinearLayout.HORIZONTAL
+        container.gravity = Gravity.CENTER_VERTICAL
+        container.setPadding(16, 16, 16, 16)
+        
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        params.setMargins(0, 8, 0, 8)
+        container.layoutParams = params
+
+        // Переключатель (слева)
+        val indicator = View(context)
+        indicator.setBackgroundColor(Color.parseColor("#5D4037"))
+        val indParams = LinearLayout.LayoutParams(40, 80)
+        indParams.setMargins(0, 0, 16, 0)
+        indicator.layoutParams = indParams
+
+        // Текст
+        val tv = TextView(context)
+        tv.setPadding(16, 16, 16, 16)
+        tv.textSize = 16f
+        tv.typeface = Typeface.create("serif", Typeface.BOLD)
+        tv.setTextColor(Color.parseColor("#3E2723"))
+        val tvParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        tv.layoutParams = tvParams
+
+        container.addView(indicator)
+        container.addView(tv)
+
+        return ViewHolder(container, indicator, tv)
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val station = items[position]
-        holder.textView.text = "${station.name}\n${station.genre} · ${station.country}"
-        holder.textView.setOnClickListener { onClick(station) }
+        
+        // Красим карточку в зависимости от жанра
+        if (station.genre == "Reggae") {
+            holder.container.setBackgroundResource(R.drawable.station_item_bg_reggae)
+            holder.btnIndicator.setBackgroundColor(Color.parseColor("#2E7D32")) // Зеленый свет
+        } else {
+            holder.container.setBackgroundResource(R.drawable.station_item_bg)
+            holder.btnIndicator.setBackgroundColor(Color.parseColor("#E65100")) // Оранжевый свет
+        }
+
+        holder.textView.text = "${station.name}\n${station.genre}"
+        holder.container.setOnClickListener { onClick(station) }
     }
 
     override fun getItemCount() = items.size
