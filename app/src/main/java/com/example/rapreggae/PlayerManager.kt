@@ -13,7 +13,6 @@ class PlayerManager(context: Context) {
     init {
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                // Автоматическое переподключение к станции при сбое потока
                 currentUrl?.let {
                     player.setMediaItem(MediaItem.fromUri(it))
                     player.prepare()
