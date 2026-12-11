@@ -1,15 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Тень -->
     <item>
         <shape>
             <solid android:color="#1A110D" />
-            <corners android:radius="8dp" />
+            <corners android:radius="6dp" />
         </shape>
     </item>
-    <item android:bottom="4dp" android:left="2dp" android:right="4dp" android:top="2dp">
+    <!-- Основная панель -->
+    <item android:bottom="3dp" android:left="1dp" android:right="3dp" android:top="1dp">
         <shape>
-            <gradient android:angle="90" android:startColor="#FFF3E0" android:endColor="#E0C9A6" />
-            <corners android:radius="6dp" />
+            <gradient android:angle="90" android:startColor="#F5E6C8" android:endColor="#D7C4A3" />
+            <corners android:radius="4dp" />
             <stroke android:width="2dp" android:color="#3E2723" />
         </shape>
     </item>
