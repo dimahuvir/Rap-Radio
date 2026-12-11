@@ -9,7 +9,6 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
@@ -25,11 +24,13 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         playerManager = PlayerManager(this)
 
+        // Корневой контейнер (деревянный фон)
         val rootLayout = LinearLayout(this)
         rootLayout.orientation = LinearLayout.VERTICAL
         rootLayout.setBackgroundResource(R.drawable.wood_bg)
         rootLayout.setPadding(32, 48, 32, 24)
 
+        // Заголовок (Ретро-стиль)
         val title = TextView(this)
         title.text = "RAP & REGGAE\nRADIO"
         title.setTextColor(Color.parseColor("#E6C280"))
@@ -39,6 +40,7 @@ class MainActivity : Activity() {
         title.setPadding(0, 0, 0, 20)
         rootLayout.addView(title)
 
+        // Панель дисплея
         val displayPanel = LinearLayout(this)
         displayPanel.orientation = LinearLayout.VERTICAL
         displayPanel.background = getDrawable(R.drawable.radio_panel_bg)
@@ -60,6 +62,7 @@ class MainActivity : Activity() {
         displayPanel.layoutParams = displayParams
         rootLayout.addView(displayPanel)
 
+        // Список станций
         val recyclerView = RecyclerView(this)
         recyclerView.layoutManager = LinearLayoutManager(this)
         val listParams = LinearLayout.LayoutParams(
@@ -77,6 +80,7 @@ class MainActivity : Activity() {
         recyclerView.adapter = adapter
         rootLayout.addView(recyclerView)
 
+        // Блок с кнопками
         val controlsLayout = LinearLayout(this)
         controlsLayout.orientation = LinearLayout.HORIZONTAL
         controlsLayout.gravity = Gravity.CENTER
@@ -115,18 +119,15 @@ class MainActivity : Activity() {
 
     private fun loadStations() {
         stations.clear()
-        // Секция 1: Локальная музыка (если добавлены файлы в res/raw)
-        stations.add(Station("TRACK 01 (Local)", "android.resource://" + packageName + "/" + R.raw.track_01, "Local", "Rec"))
-        stations.add(Station("TRACK 02 (Local)", "android.resource://" + packageName + "/" + R.raw.track_02, "Local", "Rec"))
 
-        // Секция 2: Рэп (проверенные потоки)
+        // Секция 1: Рэп (проверенные потоки)
         stations.add(Station("181.FM OLD SCHOOL", "http://listen.181fm.com/181-oldschool_128k.mp3", "USA", "Rap"))
         stations.add(Station("SKYROCK RAP/R&B", "http://icecast.skyrock.net/s/natio_mp3_128k", "France", "Rap"))
         stations.add(Station("181.FM THE BEAT", "https://listen.181fm.com/181-beat_128k.mp3", "USA", "Rap"))
         stations.add(Station("90S90S HIPHOP", "http://streams.90s90s.de/hiphop/mp3-192/streams.90s90s.de/", "Germany", "Rap"))
         stations.add(Station("DEUTSCHRAP", "http://deutschrap.stream.laut.fm/deutschrap", "Germany", "Rap"))
 
-        // Секция 3: Регги (проверенные потоки)
+        // Секция 2: Регги (проверенные потоки)
         stations.add(Station("LA GROSSE RADIO REGGAE", "http://hd.lagrosseradio.info/lagrosseradio-reggae-192.mp3", "France", "Reggae"))
         stations.add(Station("REGGAE CHILL CAFE", "https://maggie.torontocast.com:2020/stream/reggaechillcafe", "Canada", "Reggae"))
         stations.add(Station("RASTAMUSIC", "http://origin-rastamusic.streamguys1.com/rastamusic.mp3", "USA", "Reggae"))
