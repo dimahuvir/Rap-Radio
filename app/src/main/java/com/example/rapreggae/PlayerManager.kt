@@ -8,17 +8,24 @@ import androidx.media3.exoplayer.ExoPlayer
 
 class PlayerManager(context: Context) {
     private val player = ExoPlayer.Builder(context).build()
+    private var currentUrl: String? = null
 
     init {
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                // Игнорируем ошибки битых потоков
+                // Автоматическое переподключение к станции при сбое потока
+                currentUrl?.let {
+                    player.setMediaItem(MediaItem.fromUri(it))
+                    player.prepare()
+                    player.play()
+                }
             }
         })
     }
 
     fun play(url: String) {
         try {
+            currentUrl = url
             player.setMediaItem(MediaItem.fromUri(url))
             player.prepare()
             player.play()
@@ -26,11 +33,7 @@ class PlayerManager(context: Context) {
     }
 
     fun togglePlayPause() {
-        if (player.isPlaying) {
-            player.pause()
-        } else {
-            player.play()
-        }
+        if (player.isPlaying) player.pause() else player.play()
     }
 
     fun release() {
