@@ -1881,10 +1881,10 @@ class MainActivity : Activity() {
         recBtn.setCap(pc("#8A2A2A"), pc("#3D0D0D"))
         recBtn.contentColor = pc("#FF5252")
         prevBtn.setOnClickListener { step(-1) }
-        playBtn.setOnClickListener { onPlay() }
-        stopBtn.setOnClickListener { onStop() }
+        playBtn.setOnClickListener { onPlayClick() }
+        stopBtn.setOnClickListener { onStopClick() }
         nextBtn.setOnClickListener { step(1) }
-        recBtn.setOnClickListener { onRec() }
+        recBtn.setOnClickListener { onRecClick() }
         keysRow.addView(prevBtn, lp(0, dp(52), 1f, l = dp(3), r = dp(3)))
         keysRow.addView(playBtn, lp(0, dp(52), 1f, l = dp(3), r = dp(3)))
         keysRow.addView(stopBtn, lp(0, dp(52), 1f, l = dp(3), r = dp(3)))
@@ -1990,7 +1990,7 @@ class MainActivity : Activity() {
         updateKeys()
     }
 
-    private fun onPlay() {
+    private fun onPlayClick() {
         val s = selected
         if (s == null) {
             if (visible.isNotEmpty()) selectStation(visible[0], true)
@@ -1999,7 +1999,7 @@ class MainActivity : Activity() {
         if (!isPlaying) startPlay(s)
     }
 
-    private fun onStop() {
+    private fun onStopClick() {
         if (isPlaying) {
             playerManager.togglePlayPause()
             isPlaying = false
@@ -2017,7 +2017,7 @@ class MainActivity : Activity() {
 
     // ---------- Запись ----------
 
-    private fun onRec() {
+    private fun onRecClick() {
         val r = recorder
         if (r != null) {
             r.stop()
