@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.ContentValues
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
@@ -39,6 +40,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.LinearInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -57,6 +59,7 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -737,23 +740,25 @@ class StationRowView(ctx: Context) : View(ctx) {
 }
 
 // =====================================================================
-//  Алюминиевый тумблер: гайка, цилиндрический рычаг, хромовый шарик
+//  Алюминиевый тумблер: гайка, втулка, металлический рычаг вверх / вниз
+//  Верхнее положение = 0, нижнее = последнее.
 // =====================================================================
 
 class ToggleView(ctx: Context, private val n: Int = 2) : View(ctx) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     var pos = 0
-    private var angle = targetAngle(0)
+    private var lean = leanOf(0)
     private var anim: ValueAnimator? = null
     var onChange: ((Int) -> Unit)? = null
 
-    private fun targetAngle(i: Int): Float = (i - (n - 1) / 2f) * (60f / (n - 1))
+    // -1 = рычаг вверх, 0 = к зрителю (середина), +1 = вниз
+    private fun leanOf(i: Int): Float = if (n <= 1) 0f else -1f + 2f * i / (n - 1)
 
     fun setPosSilently(v: Int) {
         pos = v.coerceIn(0, n - 1)
         anim?.cancel()
-        angle = targetAngle(pos)
+        lean = leanOf(pos)
         invalidate()
     }
 
@@ -762,16 +767,23 @@ class ToggleView(ctx: Context, private val n: Int = 2) : View(ctx) {
             MotionEvent.ACTION_DOWN -> return true
             MotionEvent.ACTION_UP -> {
                 if (e.x in 0f..width.toFloat() && e.y in 0f..height.toFloat()) {
-                    pos = (pos + 1) % n
-                    anim?.cancel()
-                    anim = ValueAnimator.ofFloat(angle, targetAngle(pos)).apply {
-                        duration = 160
-                        interpolator = OvershootInterpolator(2.2f)
-                        addUpdateListener { angle = it.animatedValue as Float; invalidate() }
-                        start()
+                    val np = when {
+                        n == 2 -> 1 - pos
+                        e.y < height / 2f -> max(pos - 1, 0)
+                        else -> min(pos + 1, n - 1)
                     }
-                    Haptics.tick(this, 18, 140)
-                    onChange?.invoke(pos)
+                    if (np != pos) {
+                        pos = np
+                        anim?.cancel()
+                        anim = ValueAnimator.ofFloat(lean, leanOf(pos)).apply {
+                            duration = 170
+                            interpolator = OvershootInterpolator(2.4f)
+                            addUpdateListener { lean = it.animatedValue as Float; invalidate() }
+                            start()
+                        }
+                        Haptics.tick(this, 18, 140)
+                        onChange?.invoke(pos)
+                    }
                 }
                 return true
             }
@@ -784,10 +796,10 @@ class ToggleView(ctx: Context, private val n: Int = 2) : View(ctx) {
         val cx = width / 2f
         val cy = height / 2f
         val half = min(width, height) / 2f
-        val rr = half * 0.74f           // радиус гайки
+        val rr = half * 0.62f           // радиус гайки
 
         // Углубление в панели
-        val wr = half * 0.96f
+        val wr = half * 0.98f
         drawWell(c, p, RectF(cx - wr, cy - wr, cx + wr, cy + wr), wr, d, pc("#060302"), pc("#2A180B"))
 
         // Шестигранная гайка
@@ -819,56 +831,123 @@ class ToggleView(ctx: Context, private val n: Int = 2) : View(ctx) {
         p.color = pc("#3A4046")
         c.drawPath(path, p)
 
-        // Шайба и втулка
+        // Шайба с резьбой и тёмное отверстие под рычагом
         p.style = Paint.Style.FILL
         p.shader = RadialGradient(
             cx - rr * 0.3f, cy - rr * 0.3f, rr * 1.1f,
             intArrayOf(pc("#FBFCFD"), pc("#AEB4BA"), pc("#6A7177")),
             floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP
         )
-        c.drawCircle(cx, cy, rr * 0.66f, p)
+        c.drawCircle(cx, cy, rr * 0.74f, p)
         p.shader = null
         p.style = Paint.Style.STROKE
+        p.strokeWidth = 0.8f * d
+        p.color = 0x55202428
+        c.drawCircle(cx, cy, rr * 0.60f, p)
+        c.drawCircle(cx, cy, rr * 0.50f, p)
         p.strokeWidth = d
         p.color = 0xAA2A2F34.toInt()
-        c.drawCircle(cx, cy, rr * 0.66f, p)
+        c.drawCircle(cx, cy, rr * 0.74f, p)
         p.style = Paint.Style.FILL
         p.color = pc("#15181B")
-        c.drawCircle(cx, cy, rr * 0.30f, p)
+        c.drawCircle(cx, cy, rr * 0.36f, p)
 
-        // Рычаг
-        val len = half * 0.80f
-        val lw = 5.2f * d
-        val tipR = 5.2f * d
+        // Геометрия рычага
+        val tipR0 = 4.6f * d
+        val len = height / 2f - tipR0 - 2f * d
+        val tipY = cy + lean * len
+        val absL = abs(lean)
+        val tipR = tipR0 + 2.4f * d * (1f - absL)     // когда рычаг смотрит на нас, шарик крупнее
+        val wb = 7.6f * d
+        val wt = 4.2f * d
+        val dirY = if (lean < 0f) -1f else 1f
+        val sx = 2.2f * d
+        val sy = 3.6f * d
 
-        // тень рычага на панели
-        c.save()
-        c.translate(cx + 2.2f * d, cy + 3.6f * d)
-        c.rotate(angle)
+        // Тень рычага на панели
         p.style = Paint.Style.FILL
         p.color = 0x66000000
-        c.drawRoundRect(RectF(-lw / 2f, -len, lw / 2f, 0f), lw / 2f, lw / 2f, p)
-        c.drawCircle(0f, -len, tipR, p)
-        c.restore()
+        if (absL > 0.04f) {
+            path.reset()
+            path.moveTo(cx - wb / 2f + sx, cy + sy)
+            path.lineTo(cx + wb / 2f + sx, cy + sy)
+            path.lineTo(cx + wt / 2f + sx, tipY + sy)
+            path.lineTo(cx - wt / 2f + sx, tipY + sy)
+            path.close()
+            c.drawPath(path, p)
+        }
+        c.drawCircle(cx + sx, tipY + sy, tipR, p)
 
-        // сам рычаг
-        c.save()
-        c.translate(cx, cy)
-        c.rotate(angle)
-        p.shader = LinearGradient(
-            -lw / 2f, 0f, lw / 2f, 0f,
-            intArrayOf(pc("#6A7075"), pc("#FFFFFF"), pc("#B4BABF"), pc("#555B60")),
-            floatArrayOf(0f, 0.3f, 0.68f, 1f), Shader.TileMode.CLAMP
-        )
-        c.drawRoundRect(RectF(-lw / 2f, -len, lw / 2f, 0f), lw / 2f, lw / 2f, p)
+        // Хромированная втулка вокруг основания рычага
+        val bootLen = 9f * d * absL
+        if (bootLen > 1f) {
+            val by = cy + dirY * bootLen
+            val bw0 = 12f * d
+            val bw1 = 10f * d
+            path.reset()
+            path.moveTo(cx - bw0 / 2f, cy)
+            path.lineTo(cx + bw0 / 2f, cy)
+            path.lineTo(cx + bw1 / 2f, by)
+            path.lineTo(cx - bw1 / 2f, by)
+            path.close()
+            p.shader = LinearGradient(
+                cx - bw0 / 2f, 0f, cx + bw0 / 2f, 0f,
+                intArrayOf(pc("#5C6368"), pc("#F7F9FA"), pc("#A8AEB3"), pc("#4C5257")),
+                floatArrayOf(0f, 0.32f, 0.7f, 1f), Shader.TileMode.CLAMP
+            )
+            c.drawPath(path, p)
+            p.shader = null
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = 0.9f * d
+            p.color = 0x88202428.toInt()
+            for (k in 1..2) {
+                val gy = cy + dirY * bootLen * k / 3f
+                val gw = (bw0 - (bw0 - bw1) * k / 3f) / 2f
+                c.drawLine(cx - gw, gy, cx + gw, gy, p)
+            }
+            p.style = Paint.Style.FILL
+        }
+
+        // Сам рычаг: конус с цилиндрической светотенью
+        if (absL > 0.04f) {
+            path.reset()
+            path.moveTo(cx - wb / 2f, cy)
+            path.lineTo(cx + wb / 2f, cy)
+            path.lineTo(cx + wt / 2f, tipY)
+            path.lineTo(cx - wt / 2f, tipY)
+            path.close()
+            p.shader = LinearGradient(
+                cx - wb / 2f, 0f, cx + wb / 2f, 0f,
+                intArrayOf(pc("#585E63"), pc("#FFFFFF"), pc("#B6BCC1"), pc("#4E5459")),
+                floatArrayOf(0f, 0.3f, 0.68f, 1f), Shader.TileMode.CLAMP
+            )
+            c.drawPath(path, p)
+            p.shader = null
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = 0.8f * d
+            p.color = 0x77000000
+            c.drawPath(path, p)
+            p.style = Paint.Style.FILL
+        }
+
+        // Шарнирный шарик у основания
         p.shader = RadialGradient(
-            -tipR * 0.35f, -len - tipR * 0.35f, tipR * 1.5f,
+            cx - 2f * d, cy - 2f * d, 8f * d,
+            intArrayOf(pc("#FFFFFF"), pc("#B9BFC4"), pc("#575D62")),
+            floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
+        )
+        c.drawCircle(cx, cy, 5.6f * d, p)
+
+        // Шарик на конце рычага
+        p.shader = RadialGradient(
+            cx - tipR * 0.35f, tipY - tipR * 0.35f, tipR * 1.5f,
             intArrayOf(pc("#FFFFFF"), pc("#C9CED2"), pc("#5E6469")),
             floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP
         )
-        c.drawCircle(0f, -len, tipR, p)
+        c.drawCircle(cx, tipY, tipR, p)
         p.shader = null
-        c.restore()
+        p.color = 0xCCFFFFFF.toInt()
+        c.drawCircle(cx - tipR * 0.38f, tipY - tipR * 0.4f, tipR * 0.2f, p)
     }
 }
 
@@ -1051,7 +1130,51 @@ class KnobView(ctx: Context) : View(ctx) {
 }
 
 // =====================================================================
-//  Шкала настройки: дуга с подсветкой, игла из-под стекла
+//  Круглый магнит-катушка внизу стрелочного прибора
+// =====================================================================
+
+fun drawHub(c: Canvas, p: Paint, cx: Float, cy: Float, r: Float, d: Float) {
+    p.style = Paint.Style.FILL
+    p.color = 0x66000000
+    c.drawCircle(cx + 1.2f * d, cy + 2f * d, r, p)
+
+    p.shader = SweepGradient(
+        cx, cy,
+        intArrayOf(pc("#F4F6F8"), pc("#8A9096"), pc("#E6E9EC"), pc("#6E757B"), pc("#F4F6F8")), null
+    )
+    c.drawCircle(cx, cy, r, p)
+    p.shader = RadialGradient(
+        cx - r * 0.2f, cy - r * 0.25f, r,
+        intArrayOf(pc("#4A4E52"), pc("#101213"), pc("#050506")),
+        floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP
+    )
+    c.drawCircle(cx, cy, r * 0.72f, p)
+    p.shader = null
+
+    p.style = Paint.Style.STROKE
+    p.strokeWidth = 0.8f * d
+    p.color = 0x44FFFFFF
+    c.drawCircle(cx, cy, r * 0.56f, p)
+
+    p.style = Paint.Style.FILL
+    p.shader = RadialGradient(
+        cx - r * 0.1f, cy - r * 0.1f, r * 0.3f,
+        intArrayOf(pc("#FFFFFF"), pc("#7A8086")), null, Shader.TileMode.CLAMP
+    )
+    c.drawCircle(cx, cy, r * 0.26f, p)
+    p.shader = null
+    p.style = Paint.Style.STROKE
+    p.strokeWidth = d
+    p.color = 0xFF2A2A2A.toInt()
+    c.drawLine(cx - r * 0.2f, cy, cx + r * 0.2f, cy, p)
+
+    p.strokeWidth = d
+    p.color = 0xCC2A2F34.toInt()
+    c.drawCircle(cx, cy, r, p)
+}
+
+// =====================================================================
+//  Шкала настройки: дуга, цифры над делениями, игла из магнита
 // =====================================================================
 
 class DialView(ctx: Context) : View(ctx) {
@@ -1059,6 +1182,9 @@ class DialView(ctx: Context) : View(ctx) {
     private val clip = Path()
     var pos = 0.5f
     private var anim: ValueAnimator? = null
+    private var wobbleAnim: ValueAnimator? = null
+    private var playing = false
+    private var wob = 0f
 
     fun setFrequency(f: Float) {
         val target = ((f - 88f) / 20f).coerceIn(0f, 1f)
@@ -1070,6 +1196,44 @@ class DialView(ctx: Context) : View(ctx) {
         }
     }
 
+    /** Пока играет радио, магнит чуть «колыхает» стрелку. */
+    fun setPlaying(b: Boolean) {
+        playing = b
+        if (b) {
+            startWobble()
+        } else {
+            wobbleAnim?.cancel()
+            wob = 0f
+            invalidate()
+        }
+    }
+
+    private fun startWobble() {
+        wobbleAnim?.cancel()
+        wobbleAnim = ValueAnimator.ofFloat(0f, (2 * Math.PI).toFloat()).apply {
+            duration = 1700
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                val a = it.animatedValue as Float
+                wob = 0.9f * sin(a * 3f) + 0.5f * sin(a * 7f + 1f)
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (playing) startWobble()
+    }
+
+    override fun onDetachedFromWindow() {
+        wobbleAnim?.cancel()
+        anim?.cancel()
+        super.onDetachedFromWindow()
+    }
+
     override fun onDraw(c: Canvas) {
         val d = resources.displayMetrics.density
         val w = width.toFloat()
@@ -1077,7 +1241,6 @@ class DialView(ctx: Context) : View(ctx) {
         val r = RectF(0f, 0f, w, h)
         val cr = 8 * d
 
-        // Подсвеченная шкала (лампа за матовым стеклом)
         p.style = Paint.Style.FILL
         p.shader = RadialGradient(
             w / 2f, h * 0.95f, max(w, h) * 0.95f,
@@ -1092,25 +1255,25 @@ class DialView(ctx: Context) : View(ctx) {
         clip.addRoundRect(r, cr, cr, Path.Direction.CW)
         c.clipPath(clip)
 
+        // Центр магнита на нижнем крае шкалы
         val px = w / 2f
-        val py = h * 1.12f
-        val maxR = (w / 2f - 14 * d) / sin(Math.toRadians(50.0)).toFloat()
-        val rr = min(py - 20 * d, maxR)
+        val py = h + 1f * d
+        val maxR = (w / 2f - 14 * d) / sin(Math.toRadians(50.0)).toFloat() - 12 * d
+        val rr = min(maxR, py - 34 * d)
         val arc = RectF(px - rr, py - rr, px + rr, py + rr)
 
-        // Дуга и деления
+        // Дуга с делениями (деления смотрят вниз к магниту)
         p.style = Paint.Style.STROKE
-        p.strokeWidth = 1.4f * d
+        p.strokeWidth = 1.5f * d
         p.color = pc("#3E2A14")
         c.drawArc(arc, -140f, 100f, false, p)
 
-        p.textSize = 10 * d
-        p.textAlign = Paint.Align.CENTER
         p.typeface = Typeface.create("serif", Typeface.BOLD)
+        p.textAlign = Paint.Align.CENTER
         for (i in 0..40) {
             val ang = Math.toRadians(-90.0 - 50.0 + 100.0 * i / 40.0)
             val big = i % 10 == 0
-            val len = (if (big) 13 else if (i % 5 == 0) 9 else 5) * d
+            val len = (if (big) 11 else if (i % 5 == 0) 8 else 5) * d
             val x1 = px + cos(ang).toFloat() * rr
             val y1 = py + sin(ang).toFloat() * rr
             val x2 = px + cos(ang).toFloat() * (rr - len)
@@ -1120,23 +1283,25 @@ class DialView(ctx: Context) : View(ctx) {
             p.color = pc("#3E2A14")
             c.drawLine(x1, y1, x2, y2, p)
             if (big) {
-                val tx = px + cos(ang).toFloat() * (rr - 25 * d)
-                val ty = py + sin(ang).toFloat() * (rr - 25 * d)
+                // цифры выше линии с делениями
+                val tx = px + cos(ang).toFloat() * (rr + 10 * d)
+                val ty = py + sin(ang).toFloat() * (rr + 10 * d)
                 p.style = Paint.Style.FILL
-                c.drawText((88 + i / 2).toString(), tx, ty + 4 * d, p)
+                p.textSize = 10.5f * d
+                c.drawText((88 + i / 2).toString(), tx, ty + 3.5f * d, p)
             }
         }
         p.style = Paint.Style.FILL
-        p.textSize = 8 * d
+        p.textSize = 8.5f * d
         p.textAlign = Paint.Align.RIGHT
-        c.drawText("MHz", w - 8 * d, h - 7 * d, p)
+        c.drawText("MHz", w - 9 * d, 15 * d, p)
         p.textAlign = Paint.Align.LEFT
-        c.drawText("FM", 8 * d, h - 7 * d, p)
+        c.drawText("FM", 9 * d, 15 * d, p)
 
-        // Стрелка с тенью
-        val ang = Math.toRadians(-90.0 - 50.0 + 100.0 * pos)
-        val ex = px + cos(ang).toFloat() * (rr + 2 * d)
-        val ey = py + sin(ang).toFloat() * (rr + 2 * d)
+        // Стрелка (с лёгким колебанием)
+        val ang = Math.toRadians(-90.0 - 50.0 + 100.0 * pos + wob)
+        val ex = px + cos(ang).toFloat() * (rr + 4 * d)
+        val ey = py + sin(ang).toFloat() * (rr + 4 * d)
         p.style = Paint.Style.STROKE
         p.strokeCap = Paint.Cap.ROUND
         p.strokeWidth = 2.6f * d
@@ -1146,7 +1311,10 @@ class DialView(ctx: Context) : View(ctx) {
         p.color = pc("#D32F2F")
         c.drawLine(px, py, ex, ey, p)
 
-        // Блик стекла (диагональный)
+        // Магнит в основании стрелки
+        drawHub(c, p, px, py, 12 * d, d)
+
+        // Блик стекла
         p.style = Paint.Style.FILL
         p.shader = LinearGradient(0f, 0f, w * 0.6f, h * 0.9f, 0x66FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
         clip.reset()
@@ -1176,179 +1344,366 @@ class DialView(ctx: Context) : View(ctx) {
 }
 
 // =====================================================================
-//  «Ламповое» табло: газоразрядные лампы с тёплым свечением
+//  «Ламповое» табло: стеклянные колбы с оранжевой жидкостью.
+//  Пока играет радио, жидкость колышется, как вода. За колбами видны
+//  задние лампы.
 // =====================================================================
 
 class NixieView(ctx: Context) : View(ctx) {
+    private val d = resources.displayMetrics.density
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val clip = Path()
+    private val tmpPath = Path()
+    private val wave = Path()
+    private val surf = Path()
     private val tfGhost = Typeface.create("sans-serif-light", Typeface.NORMAL)
     private val tfLit = Typeface.create("sans-serif", Typeface.BOLD)
-    private var text: String = "     "
     private val weights = floatArrayOf(1f, 1f, 1f, 0.5f, 1f)
+    private val tubes = ArrayList<RectF>()
+    private val lits = BooleanArray(5)
 
-    init {
-        setLayerType(LAYER_TYPE_SOFTWARE, null)
+    private var text: String = "     "
+    private var playing = false
+    private var energy = 0f
+    private var energyTarget = 0f
+    private var dirty = true
+    private var bmpUnder: Bitmap? = null
+    private var bmpOver: Bitmap? = null
+
+    private val liquidColors = intArrayOf(pc("#EEF08A22"), pc("#EEC4520E"), pc("#EE5E2204"))
+
+    private val ticker = object : Runnable {
+        override fun run() {
+            invalidate()
+            if (playing) postOnAnimation(this)
+        }
     }
 
     fun setValue(s: String) {
         text = s.padStart(5, ' ').takeLast(5)
+        dirty = true
         invalidate()
     }
 
-    override fun onDraw(c: Canvas) {
-        val d = resources.displayMetrics.density
-        val pad = 6 * d
-        val w = width - 2 * pad
-        val h = height - 2 * pad
-        val gap = 5 * d
-        val unit = (w - gap * 4) / weights.sum()
-        var x = pad
-        for (i in 0 until 5) {
-            val tw = unit * weights[i]
-            drawTube(c, x, pad, tw, h, text[i], i == 3, d)
-            x += tw + gap
-        }
+    fun setPlaying(b: Boolean) {
+        if (b == playing) return
+        playing = b
+        if (b) postOnAnimation(ticker) else invalidate()
     }
 
-    private fun drawTube(c: Canvas, x: Float, y: Float, tw: Float, th: Float, ch: Char, isDot: Boolean, d: Float) {
-        val rect = RectF(x, y, x + tw, y + th)
-        val rr = min(tw * 0.45f, 14 * d)
-        val lit = if (isDot) ch == '.' else (ch.isDigit() || ch == '-')
-        val glassH = th * 0.86f
-        val cx = rect.centerX()
-        val cy = rect.top + glassH / 2f
+    /** Сила «звука» 0..1: чем больше, тем выше волны в колбах. */
+    fun setEnergy(e: Float) {
+        energyTarget = e.coerceIn(0f, 1f)
+    }
 
-        // Свечение вокруг лампы
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (playing) postOnAnimation(ticker)
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(ticker)
+        super.onDetachedFromWindow()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        tubes.clear()
+        val padX = 6 * d
+        val top = 9 * d
+        val bottom = h - 6 * d
+        val right = w - 9 * d
+        val gap = 7 * d
+        val unit = (right - padX - gap * 4) / weights.sum()
+        var x = padX
+        for (i in 0 until 5) {
+            val tw = unit * weights[i]
+            tubes.add(RectF(x, top, x + tw, bottom))
+            x += tw + gap
+        }
+        dirty = true
+    }
+
+    private fun tubePath(r: RectF, rr: Float) {
+        tmpPath.reset()
+        tmpPath.addRoundRect(
+            r, floatArrayOf(rr, rr, rr, rr, 4 * d, 4 * d, 4 * d, 4 * d), Path.Direction.CW
+        )
+    }
+
+    private fun radiusOf(r: RectF) = min(r.width() * 0.45f, 14 * d)
+
+    // ---------- Статичные слои (рисуются один раз при смене текста) ----------
+
+    private fun rebuild() {
+        dirty = false
+        val w = width
+        val h = height
+        if (w <= 0 || h <= 0 || tubes.size < 5) return
+        bmpUnder?.recycle()
+        bmpOver?.recycle()
+        val a = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        bmpUnder = a
+        bmpOver = b
+        val ca = Canvas(a)
+        val cb = Canvas(b)
+
+        for (i in 0 until 5) {
+            val ch = text[i]
+            lits[i] = if (i == 3) ch == '.' else (ch.isDigit() || ch == '-')
+        }
+        for (i in 0 until 5) drawBack(ca, tubes[i], lits[i])
+        for (i in 0 until 5) if (lits[i]) drawBloom(ca, tubes[i])
+        for (i in 0 until 5) drawUnder(ca, tubes[i], lits[i])
+        for (i in 0 until 5) drawOver(cb, tubes[i], text[i], i == 3, lits[i])
+    }
+
+    /** Задняя лампа, чуть выше и правее передней. */
+    private fun drawBack(c: Canvas, r: RectF, lit: Boolean) {
+        val br = RectF(r.left + 3 * d, r.top - 3 * d, r.right + 3 * d, r.bottom - 3 * d)
+        val rr = radiusOf(br)
+        tubePath(br, rr)
+        p.style = Paint.Style.FILL
+        p.shader = LinearGradient(0f, br.top, 0f, br.bottom, pc("#2B2118"), pc("#0A0604"), Shader.TileMode.CLAMP)
+        c.drawPath(tmpPath, p)
+        p.shader = null
+
+        c.save()
+        c.clipPath(tmpPath)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 0.8f * d
+        p.color = if (lit) 0x66FF9A40 else 0x33B08050
+        var wx = br.left + br.width() * 0.25f
+        for (k in 0 until 3) {
+            c.drawLine(wx, br.top + 4 * d, wx, br.bottom - 4 * d, p)
+            wx += br.width() * 0.25f
+        }
         if (lit) {
             p.style = Paint.Style.FILL
-            p.maskFilter = BlurMaskFilter(10 * d, BlurMaskFilter.Blur.NORMAL)
-            p.color = 0x66FF6A00
-            c.drawRoundRect(
-                RectF(rect.left - 2 * d, rect.top - 1 * d, rect.right + 2 * d, rect.bottom + 2 * d),
-                rr, rr, p
+            p.shader = RadialGradient(
+                br.centerX(), br.centerY(), br.height() * 0.6f,
+                0x44FF7A1A, 0x00FF7A1A, Shader.TileMode.CLAMP
             )
-            p.maskFilter = null
+            c.drawRect(br, p)
+            p.shader = null
         }
+        c.restore()
 
-        // Стекло
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1.2f * d
+        p.color = 0x99594632.toInt()
+        c.drawPath(tmpPath, p)
+    }
+
+    private fun drawBloom(c: Canvas, r: RectF) {
+        val rr = radiusOf(r)
+        p.style = Paint.Style.FILL
+        p.maskFilter = BlurMaskFilter(10 * d, BlurMaskFilter.Blur.NORMAL)
+        p.color = 0x66FF6A00
+        c.drawRoundRect(RectF(r.left - 2 * d, r.top - 1 * d, r.right + 2 * d, r.bottom + 2 * d), rr, rr, p)
+        p.maskFilter = null
+    }
+
+    /** Тёмное стекло колбы (под жидкостью). */
+    private fun drawUnder(c: Canvas, r: RectF, lit: Boolean) {
+        val rr = radiusOf(r)
+        tubePath(r, rr)
         p.style = Paint.Style.FILL
         p.shader = if (lit)
             RadialGradient(
-                cx, cy, max(tw, glassH) * 0.8f,
-                intArrayOf(0xFF9C4410.toInt(), 0xFF4E2008.toInt(), 0xFF150A05.toInt()),
+                r.centerX(), r.centerY(), max(r.width(), r.height()) * 0.8f,
+                intArrayOf(pc("#3A1A08"), pc("#1A0B05"), pc("#0C0604")),
                 floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP
             )
         else
             LinearGradient(
-                rect.left, 0f, rect.right, 0f,
+                r.left, 0f, r.right, 0f,
                 intArrayOf(pc("#33291F"), pc("#0C0806"), pc("#1D1610")), null, Shader.TileMode.CLAMP
             )
-        c.drawRoundRect(rect, rr, rr, p)
+        c.drawPath(tmpPath, p)
         p.shader = null
+    }
 
-        // Сетка
+    /** Слой поверх жидкости: сетка, цифры, свечение, блики стекла. */
+    private fun drawOver(c: Canvas, r: RectF, ch: Char, isDot: Boolean, lit: Boolean) {
+        val rr = radiusOf(r)
+        val cx = r.centerX()
+        val cy = r.centerY()
+
+        tubePath(r, rr)
         c.save()
-        clip.reset()
-        clip.addRoundRect(rect, rr, rr, Path.Direction.CW)
-        c.clipPath(clip)
+        c.clipPath(tmpPath)
         p.style = Paint.Style.STROKE
         p.strokeWidth = 0.7f * d
         p.color = if (lit) 0x33FFC070 else 0x22FFB066
-        var gx = rect.left
-        while (gx < rect.right) {
-            c.drawLine(gx, rect.top, gx, rect.bottom, p)
+        var gx = r.left
+        while (gx < r.right) {
+            c.drawLine(gx, r.top, gx, r.bottom, p)
             gx += 5 * d
         }
-        var gy = rect.top
-        while (gy < rect.bottom) {
-            c.drawLine(rect.left, gy, rect.right, gy, p)
+        var gy = r.top
+        while (gy < r.bottom) {
+            c.drawLine(r.left, gy, r.right, gy, p)
             gy += 5 * d
         }
         c.restore()
 
-        // Спящие цифры
+        val fs = min(r.height() * 0.58f, r.width() * 1.7f)
+
         if (!isDot) {
             p.style = Paint.Style.FILL
             p.typeface = tfGhost
-            p.textSize = glassH * 0.64f
+            p.textSize = fs
             p.textAlign = Paint.Align.CENTER
             p.color = if (lit) 0x33200A02 else 0x55552A10
             c.drawText("8", cx, cy - (p.ascent() + p.descent()) / 2f, p)
         }
 
-        // Горящая цифра: ореол, яркий контур, раскалённая сердцевина
         if (lit) {
             if (isDot) {
-                val dy = cy + glassH * 0.24f
+                val dy = r.bottom - r.height() * 0.22f
                 p.style = Paint.Style.FILL
                 p.maskFilter = BlurMaskFilter(9 * d, BlurMaskFilter.Blur.NORMAL)
                 p.color = pc("#FF5A00")
-                c.drawCircle(cx, dy, tw * 0.34f, p)
+                c.drawCircle(cx, dy, r.width() * 0.45f, p)
                 p.maskFilter = BlurMaskFilter(4 * d, BlurMaskFilter.Blur.NORMAL)
                 p.color = pc("#FF9A2E")
-                c.drawCircle(cx, dy, tw * 0.24f, p)
+                c.drawCircle(cx, dy, r.width() * 0.32f, p)
                 p.maskFilter = null
-                p.color = pc("#FFE3A0")
-                c.drawCircle(cx, dy, tw * 0.15f, p)
+                p.color = pc("#FFE9B8")
+                c.drawCircle(cx, dy, r.width() * 0.2f, p)
             } else {
                 p.style = Paint.Style.FILL
                 p.typeface = tfLit
-                p.textSize = glassH * 0.64f
+                p.textSize = fs
                 p.textAlign = Paint.Align.CENTER
                 val by = cy - (p.ascent() + p.descent()) / 2f
+                val s = ch.toString()
                 p.maskFilter = BlurMaskFilter(14 * d, BlurMaskFilter.Blur.NORMAL)
                 p.color = pc("#FF5A00")
-                c.drawText(ch.toString(), cx, by, p)
+                c.drawText(s, cx, by, p)
                 p.maskFilter = BlurMaskFilter(5 * d, BlurMaskFilter.Blur.NORMAL)
                 p.color = pc("#FF9A2E")
-                c.drawText(ch.toString(), cx, by, p)
+                c.drawText(s, cx, by, p)
                 p.maskFilter = null
-                p.color = pc("#FFB347")
-                c.drawText(ch.toString(), cx, by, p)
+                p.color = pc("#FFE9B8")
+                c.drawText(s, cx, by, p)
                 p.style = Paint.Style.STROKE
                 p.strokeWidth = 0.8f * d
-                p.color = pc("#FFEFC4")
-                c.drawText(ch.toString(), cx, by, p)
+                p.color = pc("#FFF6DC")
+                c.drawText(s, cx, by, p)
             }
         }
 
-        // Металлический цоколь
-        val baseTop = rect.bottom - th * 0.14f
-        p.style = Paint.Style.FILL
-        p.shader = LinearGradient(
-            0f, baseTop, 0f, rect.bottom,
-            pc("#B09B72"), pc("#4A3E2C"), Shader.TileMode.CLAMP
-        )
-        c.drawRoundRect(RectF(rect.left, baseTop, rect.right, rect.bottom), 3 * d, 3 * d, p)
-        p.shader = null
-
-        // Стекло: контур и блики
+        // Контур стекла и блики
+        tubePath(r, rr)
         p.style = Paint.Style.STROKE
         p.strokeWidth = 1.5f * d
         p.color = 0xCC8A7258.toInt()
-        c.drawRoundRect(rect, rr, rr, p)
+        c.drawPath(tmpPath, p)
 
         p.style = Paint.Style.FILL
         p.color = 0x55FFFFFF
         c.drawRoundRect(
-            RectF(rect.left + 3 * d, rect.top + rr * 0.6f, rect.left + 5.5f * d, rect.bottom - th * 0.22f),
+            RectF(r.left + 3 * d, r.top + rr * 0.6f, r.left + 5.5f * d, r.bottom - 8 * d),
             2 * d, 2 * d, p
         )
-        p.color = 0x22FFFFFF
-        c.drawRoundRect(
-            RectF(rect.left + 6 * d, rect.top + 3 * d, rect.right - 6 * d, rect.top + rr * 0.9f),
-            rr * 0.5f, rr * 0.5f, p
+        if (r.width() > 14 * d) {
+            p.color = 0x22FFFFFF
+            c.drawRoundRect(
+                RectF(r.left + 6 * d, r.top + 3 * d, r.right - 6 * d, r.top + rr * 0.9f),
+                rr * 0.5f, rr * 0.5f, p
+            )
+        }
+    }
+
+    // ---------- Кадр: статичный слой + колышущаяся жидкость ----------
+
+    override fun onDraw(c: Canvas) {
+        if (dirty || bmpUnder == null) rebuild()
+        bmpUnder?.let { c.drawBitmap(it, 0f, 0f, null) }
+
+        energy += (energyTarget - energy) * 0.18f
+        val t = SystemClock.uptimeMillis() / 1000f
+        if (tubes.size >= 5) {
+            for (i in 0 until 5) drawLiquid(c, tubes[i], i, t)
+        }
+
+        bmpOver?.let { c.drawBitmap(it, 0f, 0f, null) }
+    }
+
+    private fun drawLiquid(c: Canvas, r: RectF, i: Int, t: Float) {
+        val lit = lits[i]
+        val rr = radiusOf(r)
+        val inner = RectF(r.left + 1.5f * d, r.top + 1.5f * d, r.right - 1.5f * d, r.bottom - 1.5f * d)
+        tubePath(inner, rr)
+        c.save()
+        c.clipPath(tmpPath)
+
+        val frac = if (lit) 0.66f else 0.20f
+        val lvl = frac + (if (playing) 0.07f * energy else 0f)
+        val baseY = inner.bottom - inner.height() * lvl
+        val amp = if (playing) (1.6f + 3.2f * energy) * d else 0.7f * d
+        val speed = if (playing) 5f else 1.2f
+
+        wave.reset()
+        surf.reset()
+        wave.moveTo(inner.left - 3 * d, inner.bottom + 2 * d)
+        var x = inner.left - 3 * d
+        val step = 2.5f * d
+        var first = true
+        while (x <= inner.right + 3 * d + step) {
+            val u = x / d
+            val y = baseY + amp * sin(u * 0.22f + t * speed + i * 1.7f) +
+                amp * 0.45f * sin(u * 0.47f - t * speed * 1.3f)
+            wave.lineTo(x, y)
+            if (first) {
+                surf.moveTo(x, y)
+                first = false
+            } else {
+                surf.lineTo(x, y)
+            }
+            x += step
+        }
+        wave.lineTo(inner.right + 3 * d + step, inner.bottom + 2 * d)
+        wave.close()
+
+        p.style = Paint.Style.FILL
+        p.shader = LinearGradient(
+            0f, baseY - amp, 0f, inner.bottom, liquidColors,
+            floatArrayOf(0f, 0.35f, 1f), Shader.TileMode.CLAMP
         )
+        c.drawPath(wave, p)
+        p.shader = null
+
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1.4f * d
+        p.strokeCap = Paint.Cap.ROUND
+        p.color = 0xFFFFC866.toInt()
+        c.drawPath(surf, p)
+
+        // Пузырьки
+        if (playing && lit) {
+            p.style = Paint.Style.FILL
+            p.color = 0x99FFD9A0.toInt()
+            for (j in 0..1) {
+                val prog = (t * (0.45f + 0.2f * j) + i * 0.31f + j * 0.5f) % 1f
+                val by = inner.bottom - prog * (inner.bottom - baseY)
+                val bx = inner.centerX() + (if (j == 0) -1f else 1f) * inner.width() * 0.18f * sin(t * 2f + i + j)
+                c.drawCircle(bx, by, (1.1f + 0.8f * j) * d, p)
+            }
+        }
+        c.restore()
     }
 }
 
 // =====================================================================
-//  Маленький стрелочный индикатор в шапке
+//  Маленький стрелочный индикатор в шапке (с магнитом внизу)
 // =====================================================================
 
 class MeterView(ctx: Context) : View(ctx) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val clip = Path()
     var level = 0.1f
         set(v) { field = v.coerceIn(0f, 1f); invalidate() }
 
@@ -1360,21 +1715,27 @@ class MeterView(ctx: Context) : View(ctx) {
 
         p.style = Paint.Style.FILL
         p.shader = RadialGradient(
-            w / 2f, h * 0.9f, max(w, h), intArrayOf(pc("#FFF3C8"), pc("#F2D88F"), pc("#B98A3E")),
+            w / 2f, h * 0.9f, max(w, h),
+            intArrayOf(pc("#FFF3C8"), pc("#F2D88F"), pc("#B98A3E")),
             floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
         )
         c.drawRoundRect(r, 8 * d, 8 * d, p)
         p.shader = null
 
+        c.save()
+        clip.reset()
+        clip.addRoundRect(r, 8 * d, 8 * d, Path.Direction.CW)
+        c.clipPath(clip)
+
         val px = w / 2f
-        val py = h * 0.88f
+        val py = h + 1f * d
         p.style = Paint.Style.STROKE
         p.strokeWidth = 1.2f * d
         p.color = pc("#3E2A14")
         for (i in 0..10) {
             val a = Math.toRadians(-140.0 + 100.0 * i / 10.0)
-            val r1 = h * 0.52f
-            val r2 = h * 0.64f
+            val r1 = h * (if (i % 5 == 0) 0.58f else 0.64f)
+            val r2 = h * 0.76f
             c.drawLine(
                 px + cos(a).toFloat() * r1, py + sin(a).toFloat() * r1,
                 px + cos(a).toFloat() * r2, py + sin(a).toFloat() * r2, p
@@ -1383,33 +1744,37 @@ class MeterView(ctx: Context) : View(ctx) {
         p.style = Paint.Style.FILL
         p.textSize = 7.5f * d
         p.textAlign = Paint.Align.LEFT
-        c.drawText("SIGNAL", 8 * d, h * 0.93f, p)
+        c.drawText("SIGNAL", 8 * d, h - 5 * d, p)
         p.textAlign = Paint.Align.RIGHT
-        c.drawText("TUNING", w - 8 * d, h * 0.93f, p)
+        c.drawText("TUNING", w - 8 * d, h - 5 * d, p)
 
         val a = Math.toRadians(-140.0 + 100.0 * level)
+        val nl = h * 0.8f
         p.style = Paint.Style.STROKE
+        p.strokeCap = Paint.Cap.ROUND
         p.strokeWidth = 2f * d
         p.color = 0x44000000
-        c.drawLine(px + d, py + 1.5f * d, px + cos(a).toFloat() * h * 0.7f + d, py + sin(a).toFloat() * h * 0.7f + 1.5f * d, p)
+        c.drawLine(px + d, py + 1.5f * d, px + cos(a).toFloat() * nl + d, py + sin(a).toFloat() * nl + 1.5f * d, p)
         p.color = pc("#D32F2F")
-        c.drawLine(px, py, px + cos(a).toFloat() * h * 0.7f, py + sin(a).toFloat() * h * 0.7f, p)
-        p.style = Paint.Style.FILL
-        p.color = pc("#2B1B0C")
-        c.drawCircle(px, py, 3 * d, p)
+        c.drawLine(px, py, px + cos(a).toFloat() * nl, py + sin(a).toFloat() * nl, p)
 
+        // Магнит внизу
+        drawHub(c, p, px, py, 9 * d, d)
+
+        p.style = Paint.Style.FILL
         p.shader = LinearGradient(0f, 0f, 0f, h * 0.5f, 0x55FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
         c.drawRoundRect(RectF(4 * d, 4 * d, w - 4 * d, h * 0.45f), 5 * d, 5 * d, p)
         p.shader = LinearGradient(0f, 0f, 0f, 10 * d, 0x77000000, 0x00000000, Shader.TileMode.CLAMP)
         c.drawRect(2 * d, 2 * d, w - 2 * d, 10 * d, p)
         p.shader = null
+        c.restore()
+
         p.style = Paint.Style.STROKE
         p.strokeWidth = 1.5f * d
         p.color = 0xCC1A0E06.toInt()
         c.drawRoundRect(r, 8 * d, 8 * d, p)
     }
 }
-
 // =====================================================================
 //  Запись потока (By TBBG)
 //  Пишет поток радиостанции в файл. Если станция передаёт названия
@@ -1420,7 +1785,7 @@ class StreamRecorder(
     private val ctx: Context,
     private val stationName: String,
     private val url: String,
-    private val stopOnSongChange: Boolean,
+    @Volatile var stopOnSongChange: Boolean,
     private val onTick: (Int) -> Unit,
     private val onDone: (String) -> Unit
 ) {
@@ -1668,7 +2033,9 @@ class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val meterTick = object : Runnable {
         override fun run() {
-            headerMeter.level = if (isPlaying) 0.3f + Random.nextFloat() * 0.6f else 0.05f
+            val e = if (isPlaying) 0.3f + Random.nextFloat() * 0.6f else 0f
+            headerMeter.level = if (isPlaying) e else 0.05f
+            nixie.setEnergy(e)
             blink = !blink
             if (recorder != null) {
                 recBtn.contentColor = if (blink) pc("#FFFFFF") else pc("#FF5252")
@@ -1804,8 +2171,8 @@ class MainActivity : Activity() {
         nixieBox.addView(recLabel)
         nixieBox.addView(stationName, lp(MATCH, WRAP))
 
-        tunerTop.addView(recess(bezel(dial), 3, 14f, true), lp(0, dp(124), 1.3f))
-        tunerTop.addView(recess(bezel(nixieBox), 3, 14f, true), lp(0, dp(124), 1.2f, l = dp(8)))
+        tunerTop.addView(recess(bezel(dial), 3, 14f, true), lp(0, dp(118), 1.3f))
+        tunerTop.addView(recess(bezel(nixieBox), 3, 14f, true), lp(0, dp(118), 1.2f, l = dp(8)))
         tunerContent.addView(tunerTop, lp(MATCH, WRAP))
 
         val bandRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -1840,26 +2207,26 @@ class MainActivity : Activity() {
         songStopToggle = ToggleView(this, 2)
 
         side.addView(smallLabel("VOLUME"))
-        side.addView(volumeKnob, lp(dp(68), dp(68), t = dp(2)))
+        side.addView(volumeKnob, lp(dp(56), dp(56), t = dp(2)))
         side.addView(smallLabel("TUNING"), lp(WRAP, WRAP, t = dp(6)))
-        side.addView(tuningKnob, lp(dp(68), dp(68), t = dp(2)))
+        side.addView(tuningKnob, lp(dp(56), dp(56), t = dp(2)))
 
         val togRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val col1 = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
         }
-        col1.addView(filterToggle, lp(dp(44), dp(44)))
+        col1.addView(filterToggle, lp(dp(46), dp(58)))
         col1.addView(smallLabel("BAND", 8f))
         val col2 = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
         }
-        col2.addView(songStopToggle, lp(dp(44), dp(44)))
-        col2.addView(smallLabel("SONG STOP", 8f))
+        col2.addView(songStopToggle, lp(dp(46), dp(58)))
+        col2.addView(smallLabel("AUTO", 8f))
         togRow.addView(col1, lp(dp(46), WRAP))
         togRow.addView(col2, lp(dp(46), WRAP))
-        side.addView(togRow, lp(WRAP, WRAP, t = dp(8)))
+        side.addView(togRow, lp(WRAP, WRAP, t = dp(6)))
 
         middleContent.addView(recess(recycler, 5, 12f, true, brown = true), lp(0, MATCH, 1f))
         middleContent.addView(side, lp(dp(96), MATCH, l = dp(4)))
@@ -1868,10 +2235,8 @@ class MainActivity : Activity() {
         // ---------- Нижняя алюминиевая планка ----------
         val controlsContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(12))
+            setPadding(dp(16), dp(12), dp(16), dp(8))
         }
-        controlsContent.addView(EngravedText(this, "By TBBG", 15f), lp(MATCH, WRAP, b = dp(2)))
-
         val keysRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         prevBtn = makeKey(KeyView.PREV)
         playBtn = makeKey(KeyView.PLAY)
@@ -1891,6 +2256,7 @@ class MainActivity : Activity() {
         keysRow.addView(nextBtn, lp(0, dp(52), 1f, l = dp(3), r = dp(3)))
         keysRow.addView(recBtn, lp(0, dp(52), 1f, l = dp(14), r = dp(3)))
         controlsContent.addView(keysRow, lp(MATCH, WRAP))
+        controlsContent.addView(EngravedText(this, "By TBBG", 15f), lp(MATCH, WRAP, t = dp(2)))
         root.addView(panel(controlsContent, alu(this, 14f)), lp(MATCH, WRAP, t = dp(10)))
 
         // ---------- Ручки и тумблеры ----------
@@ -1908,8 +2274,16 @@ class MainActivity : Activity() {
             selected?.let { if (playingUrl != it.url) startPlay(it) }
         }
         filterToggle.onChange = { pos -> setFilter(filterNames[pos]) }
-        songStopToggle.setPosSilently(1)
-        songStopToggle.onChange = { pos -> songStop = pos == 1 }
+        songStopToggle.setPosSilently(0)   // вверх = автостоп записи ВКЛ
+        songStopToggle.onChange = { pos ->
+            songStop = pos == 0
+            recorder?.stopOnSongChange = songStop
+            Toast.makeText(
+                this,
+                if (songStop) "Автостоп записи на смене песни: ВКЛ" else "Автостоп записи: ВЫКЛ (пишет, пока не нажмёте ●)",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
 
         setContentView(root)
         loadStations()
@@ -2050,6 +2424,8 @@ class MainActivity : Activity() {
     }
 
     private fun updateKeys() {
+        nixie.setPlaying(isPlaying)
+        dial.setPlaying(isPlaying)
         playBtn.setLit(if (isPlaying) pc("#66BB6A") else null, if (isPlaying) pc("#2E7D32") else null)
         playBtn.contentColor = if (isPlaying) pc("#0B2A0E") else pc("#ECEFF1")
         val rec = recorder != null
