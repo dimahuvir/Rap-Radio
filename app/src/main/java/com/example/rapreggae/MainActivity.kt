@@ -2301,14 +2301,14 @@ class MainActivity : Activity() {
         allStations.clear()
         // 10 станций (5 рэп, 5 регги)
         allStations.add(Station("POWER 105.1 (USA)", "https://stream.revma.ihrhls.com/zc1481", "USA", "Rap"))
-        allStations.add(Station("SKYROCK (FRANCE)", "https://icecast.skyrock.net/s/rap-rnb", "France", "Rap"))
+        allStations.add(Station("SKYROCK (FRANCE)", "https://icecast.skyrock.net/s/natio_mp3_128k", "France", "Rap"))
         allStations.add(Station("HOT 97 (USA)", "https://playerservices.streamtheworld.com/api/livestream-redirect/WQHTFM.mp3", "USA", "Rap"))
         allStations.add(Station("RAP US (GERMANY)", "https://ilm.stream35.radiohost.de/ilm_iloveusonlyrapradio_mp3-192", "Germany", "Rap"))
         allStations.add(Station("PLANET HIPHOP (USA)", "http://listen.mrg.fm:8100/stream", "USA", "Rap"))
 
         allStations.add(Station("FIP REGGAE (FRANCE)", "http://icecast.radiofrance.fr/fipreggae-midfi.mp3", "France", "Reggae"))
-        allStations.add(Station("ZIP FM (JAMAICA)", "http://stream.zipfm.net:8000/zipfm.mp3", "Jamaica", "Reggae"))
-        allStations.add(Station("IRIE FM (JAMAICA)", "http://iriefm.net:8000/iriefm.mp3", "Jamaica", "Reggae"))
+        allStations.add(Station("ZIP FM (JAMAICA)", "https://stream.zeno.fm/c0ytcn43vxquv", "Jamaica", "Reggae"))
+        allStations.add(Station("IRIE FM (JAMAICA)", "https://usa19.fastcast4u.com:7430/;", "Jamaica", "Reggae"))
         allStations.add(Station("RASTAPULS (GERMANY)", "http://radio.rastapuls.com:8000/rastapuls", "Germany", "Reggae"))
         allStations.add(Station("LA GROSSE RADIO (FRANCE)", "http://hd.lagrosseradio.info/lagrosseradio-reggae-192.mp3", "France", "Reggae"))
 
